@@ -22,14 +22,15 @@ import {
 } from "lucide-react";
 import { api, type Approval, type AssistantCommand, type Client, type Invoice, type Project, type Vendor, type VendorInvoice } from "@/lib/api";
 import { cn, formatINR } from "@/lib/utils";
+import type { Mention } from "@/components/portal/assistant/mentions";
 
 export interface SlashRecord {
   id: number;
   title: string;
   subtitle: string;
   href: string;
-  /** The text put in the message when the user picks "Ask", so the agent knows exactly which record. */
-  mention: string;
+  /** Added to the message as a chip when the user picks "Ask", so the agent knows exactly which record. */
+  mention: Mention;
 }
 
 /** Where a record command loads from and how each row is shown, opened and mentioned. */
@@ -54,42 +55,42 @@ export const SLASH_COMMANDS: Command[] = [
     type: "record", name: "clients", hint: "Open or ask about a client", icon: Users,
     source: source<Client>("/clients", true, (c) => ({
       id: c.id, title: c.business_name, subtitle: c.email, href: `/portal/clients/${c.id}`,
-      mention: `client "${c.business_name}" (client id ${c.id})`,
+      mention: { kind: "client", id: c.id, label: c.business_name },
     })),
   },
   {
     type: "record", name: "vendors", hint: "Open or ask about a vendor", icon: Truck,
     source: source<Vendor>("/vendors", true, (v) => ({
       id: v.id, title: v.business_name, subtitle: v.is_verified ? "Verified vendor" : "Vendor",
-      href: `/portal/vendors/${v.id}`, mention: `vendor "${v.business_name}" (vendor id ${v.id})`,
+      href: `/portal/vendors/${v.id}`, mention: { kind: "vendor", id: v.id, label: v.business_name },
     })),
   },
   {
     type: "record", name: "invoices", hint: "Open or ask about a client invoice", icon: FileText,
     source: source<Invoice>("/invoices", true, (i) => ({
       id: i.id, title: i.display_number, subtitle: `${formatINR(i.total_amount)} · ${i.status}`,
-      href: `/portal/invoices/${i.id}`, mention: `client invoice ${i.display_number} (invoice id ${i.id})`,
+      href: `/portal/invoices/${i.id}`, mention: { kind: "invoice", id: i.id, label: i.display_number },
     })),
   },
   {
     type: "record", name: "bills", hint: "Open or ask about a vendor bill", icon: ReceiptText,
     source: source<VendorInvoice>("/vendors/invoices/all", false, (b) => ({
       id: b.id, title: b.invoice_number, subtitle: `${formatINR(b.amount_payable)} payable · ${b.status}`,
-      href: `/portal/vendors/${b.vendor_id}`, mention: `vendor bill ${b.invoice_number} (vendor invoice id ${b.id})`,
+      href: `/portal/vendors/${b.vendor_id}`, mention: { kind: "vendor_invoice", id: b.id, label: b.invoice_number },
     })),
   },
   {
     type: "record", name: "projects", hint: "Open or ask about a project", icon: FolderKanban,
     source: source<Project>("/projects", false, (p) => ({
       id: p.id, title: `${p.code} · ${p.title}`, subtitle: [p.client_name, p.status].filter(Boolean).join(" · "),
-      href: `/portal/projects/${p.id}`, mention: `project ${p.code} "${p.title}" (project id ${p.id})`,
+      href: `/portal/projects/${p.id}`, mention: { kind: "project", id: p.id, label: `${p.code} ${p.title}` },
     })),
   },
   {
     type: "record", name: "approvals", hint: "Open or ask about a payment request", icon: ShieldCheck,
     source: source<Approval>("/approvals", false, (a) => ({
       id: a.id, title: a.payee_name, subtitle: `${formatINR(a.amount)} · ${a.status}`,
-      href: "/portal/approvals", mention: `payment request to ${a.payee_name} (approval id ${a.id})`,
+      href: "/portal/approvals", mention: { kind: "approval", id: a.id, label: a.payee_name },
     })),
   },
   {

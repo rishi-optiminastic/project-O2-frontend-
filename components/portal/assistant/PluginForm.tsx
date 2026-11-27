@@ -66,6 +66,7 @@ export function PluginForm({
   return (
     <Modal
       open
+      askAgent={false}
       onOpenChange={(open) => !open && onClose()}
       title={entry ? `Connect ${entry.name}` : "Add a custom plugin"}
       description={

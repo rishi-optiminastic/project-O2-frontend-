@@ -1,13 +1,17 @@
 "use client";
 
 import * as Dialog from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
+import Link from "next/link";
+import { Sparkles, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { motion } from "framer-motion";
+import { askAgentHref, stuckQuestion } from "@/components/portal/assistant/askAgent";
+import { useAuth } from "@/lib/auth";
 
 /**
  * A dialog. A single click outside does nothing, so a stray click never throws away
  * a half-filled form; double-click outside, press Esc or use the close button to close it.
+ * The CEO and CFO also see "Stuck? Ask the agent", which opens Ask O2 with a question about this dialog.
  */
 export function Modal({
   open,
@@ -16,6 +20,7 @@ export function Modal({
   description,
   size = "md",
   stacked = false,
+  askAgent = true,
   children,
 }: {
   open: boolean;
@@ -26,6 +31,8 @@ export function Modal({
   size?: "md" | "wide";
   /** Opened on top of another dialog: a heavier overlay hides the one beneath. */
   stacked?: boolean;
+  /** False hides the "Ask the agent" link, for dialogs inside Ask O2 itself. */
+  askAgent?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -61,6 +68,7 @@ export function Modal({
                     {description}
                   </Dialog.Description>
                 )}
+                {askAgent && <AskAgentLink title={title} />}
               </div>
               <Dialog.Close className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line text-ink-40 transition-colors hover:bg-foreground/[0.05] hover:text-foreground">
                 <X className="h-4 w-4" />
@@ -78,6 +86,24 @@ export function Modal({
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+/** "Stuck? Ask the agent": opens Ask O2 in a new chat with a question about this dialog. */
+function AskAgentLink({ title }: { title: string }) {
+  const { hasRole } = useAuth();
+  if (!hasRole("ADMIN_CEO", "CFO")) return null;
+  return (
+    <p className="mt-2 text-xs text-ink-40">
+      Stuck?{" "}
+      <Link
+        href={askAgentHref(stuckQuestion(title))}
+        className="inline-flex items-center gap-1 font-medium text-[#2f5bc0] underline-offset-4 hover:underline"
+      >
+        <Sparkles className="h-3 w-3" aria-hidden />
+        Try asking the agent
+      </Link>
+    </p>
   );
 }
 

@@ -14,6 +14,7 @@ import { taxSplit } from "@/lib/invoice";
 import type { Approval, Project, Vendor, VendorInvoice } from "@/lib/api";
 import { useMonth, withMonth } from "@/lib/month";
 import { PORTAL_EVENTS, usePortalEvent } from "@/lib/events";
+import { BillPaidOn } from "@/components/portal/vendors/BillPaidOn";
 
 /** Vendor Invoice > Overview: every vendor bill for the month, with search, filters and recording a new one. */
 export function VendorInvoicesTab() {
@@ -129,6 +130,7 @@ export function VendorInvoicesTab() {
               <Cell className="tabular-nums font-medium">{formatINR(i.amount_payable)}</Cell>
               <Cell>
                 <StatusPill status={i.status} />
+                <BillPaidOn paidAt={i.last_paid_at} fullyPaid={i.status === "Fully Paid"} />
               </Cell>
             </Row>
           ))}

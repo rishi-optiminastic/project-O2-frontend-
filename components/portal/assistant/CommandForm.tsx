@@ -41,6 +41,7 @@ export function CommandForm({
   return (
     <Modal
       open
+      askAgent={false}
       onOpenChange={(open) => !open && onClose()}
       title={command ? `Edit /${command.name}` : "New command"}
       description="Type /name in Ask O2 to drop this prompt into the message box."

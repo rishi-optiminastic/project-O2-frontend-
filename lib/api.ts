@@ -309,6 +309,9 @@ export interface Client {
   category?: string | null;
   notes?: string | null;
   agent_id: number;
+  /** File names of the uploaded MOU and proposal, when present. */
+  mou_name?: string | null;
+  proposal_name?: string | null;
   created_at: string;
 }
 
@@ -747,8 +750,26 @@ export interface VendorInvoice {
   supplier_address?: string | null;
   supplier_coi?: string | null;
   status: string;
+  /** When the latest released payout on this bill went out (UTC); null until the vendor is paid. */
+  last_paid_at?: string | null;
   /** What the bill charges per project service code. Empty only on bills from before per-service assignment. */
   lines: { id: number; assignment_id: number; code: string; service_title: string; amount: number }[];
+}
+
+/** What the AI model read from a vendor's bill, to fill the bill form. Null fields could not be read. */
+export interface BillReading {
+  invoice_number: string | null;
+  invoice_date: string | null;
+  supplier_gstin: string | null;
+  supplier_name: string | null;
+  supplier_address: string | null;
+  gst_rate: number | null;
+  /** Set when every matched line is on one project. */
+  project_id: number | null;
+  /** assignment_id is null for a line that matched none of the vendor's UPS codes. */
+  lines: { assignment_id: number | null; code: string | null; service_title: string | null; description: string; amount: number }[];
+  /** What to check, in plain words. */
+  notes: string[];
 }
 
 /** TDS we deduct from vendor bills, by section. Mirrors TDS_SECTIONS in the backend. */
@@ -1099,4 +1120,13 @@ export interface CashMonth {
   invoice_count: number;
   cash_received: number;
   cash_paid: number;
+}
+
+/** Ask O2's Google connection for the signed-in user (Gmail, Sheets, Drive). Tokens never reach the page. */
+export interface AssistantGoogleStatus {
+  configured: boolean;
+  connected: boolean;
+  email: string | null;
+  /** Must be listed in the Google Cloud OAuth client; shown to the CEO while Google is not set up. */
+  redirect_uri: string;
 }

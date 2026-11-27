@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronDown, Plug, Plus, RefreshCw, SquareSlash, Trash2 } from "lucide-react";
 import { CommandForm } from "@/components/portal/assistant/CommandForm";
+import { GoogleCard } from "@/components/portal/assistant/GoogleCard";
 import { PluginForm } from "@/components/portal/assistant/PluginForm";
 import { Badge, Empty, PageHeading, Panel } from "@/components/portal/ui";
 import { Button } from "@/components/ui/Button";
@@ -40,8 +41,15 @@ export function PluginsSettings() {
           title="Plugins"
           description="Give the Finance Agent more tools. Plugins connect it to other services; commands save prompts you use often."
         />
-        {!canManage && <p className="text-sm text-secondary">Only the CEO can add or change plugins and commands.</p>}
+        {!canManage && (
+          <p className="text-sm text-secondary">Connect your own Google account below. Only the CEO can add or change the other plugins and commands.</p>
+        )}
       </div>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-medium">Your Google account</h2>
+        <GoogleCard canSetUp={canManage} />
+      </section>
 
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-medium">Connected</h2>

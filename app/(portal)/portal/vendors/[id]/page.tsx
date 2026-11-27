@@ -31,6 +31,7 @@ import { MonthFilter } from "@/components/portal/MonthFilter";
 import { Tabs } from "@/components/portal/Tabs";
 import { PORTAL_EVENTS, usePortalEvent } from "@/lib/events";
 import { useMonth, withMonth } from "@/lib/month";
+import { BillPaidOn } from "@/components/portal/vendors/BillPaidOn";
 
 export default function VendorDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -384,6 +385,7 @@ export default function VendorDetailPage() {
                   <Cell className="tabular-nums font-medium">{formatINR(inv.amount_payable)}</Cell>
                   <Cell>
                     <StatusPill status={inv.status} />
+                    <BillPaidOn paidAt={inv.last_paid_at} fullyPaid={inv.status === "Fully Paid"} />
                   </Cell>
                   <Cell>
                     {inv.document_name ? (

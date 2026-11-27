@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ArrowLeft, Mail, Phone, Building2, Lock, Pencil } from "lucide-react";
@@ -18,6 +19,7 @@ import {
 import { Modal, ModalFooter } from "@/components/portal/Modal";
 import { agentLabel } from "@/components/portal/AgentSelect";
 import { ClientFields, clientBody } from "@/components/portal/clients/ClientFields";
+import { ClientDocumentsPanel } from "@/components/portal/clients/ClientDocuments";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
@@ -156,11 +158,13 @@ export default function ClientDetailPage() {
                   <DataField
                     label="Referral agent"
                     value={
-                      agent
-                        ? agent.is_house || !agentDetail
-                          ? agentLabel(agent)
-                          : `${agent.business_name} · ${agentDetail.commission_rate}%`
-                        : null
+                      agent ? (
+                        <Link href={`/portal/agents/${agent.id}`} className="underline-offset-4 hover:underline">
+                          {agent.is_house || !agentDetail
+                            ? agentLabel(agent)
+                            : `${agent.business_name} · ${agentDetail.commission_rate}%`}
+                        </Link>
+                      ) : null
                     }
                   />
                   <DataField label="Onboarded" value={client ? formatDate(client.created_at) : null} />
@@ -169,6 +173,12 @@ export default function ClientDetailPage() {
                 </div>
               </Panel>
             </motion.div>
+
+            {client && (
+              <motion.div variants={fadeUp}>
+                <ClientDocumentsPanel client={client} canManage={canManage} onChanged={refetch} />
+              </motion.div>
+            )}
           </>
         ) : (
           <motion.div variants={fadeUp} className="flex flex-col gap-4">

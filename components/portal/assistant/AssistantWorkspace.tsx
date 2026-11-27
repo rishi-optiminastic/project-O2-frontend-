@@ -7,7 +7,6 @@ import {
   FolderKanban,
   Loader2,
   MessageSquare,
-  Paperclip,
   Plug,
   Plus,
   Receipt,
@@ -20,6 +19,16 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ActionCard } from "@/components/portal/assistant/ActionCard";
+import { takeAskedQuestion } from "@/components/portal/assistant/askAgent";
+import { ComposerPlusMenu } from "@/components/portal/assistant/ComposerPlusMenu";
+import {
+  CopyButton,
+  MentionChip,
+  MessageText,
+  mentionKey,
+  mentionToken,
+  type Mention,
+} from "@/components/portal/assistant/mentions";
 import {
   matchingCommands,
   SlashMenu,
@@ -92,6 +101,7 @@ export function AssistantWorkspace() {
   const [conversation, setConversation] = useState<AssistantConversation | null>(null);
   const [text, setText] = useState("");
   const [files, setFiles] = useState<{ id: number; name: string }[]>([]);
+  const [mentions, setMentions] = useState<Mention[]>([]);
   const [sending, setSending] = useState(false);
   const [deciding, setDeciding] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -121,8 +131,20 @@ export function AssistantWorkspace() {
     inputRef.current?.focus();
   }
 
+  function addMention(mention: Mention) {
+    setMentions((all) => (all.some((m) => mentionKey(m) === mentionKey(mention)) ? all : [...all, mention]));
+  }
+
+  /** The composer's message: the picked records first, then what was typed. */
+  function composed(): string {
+    return [...mentions.map(mentionToken), text.trim()].filter(Boolean).join(" ");
+  }
+
   function chooseSlash(item: SlashItem) {
-    if (item.type === "record") replaceSlash(`${item.record.mention} `);
+    if (item.type === "record") {
+      addMention(item.record.mention);
+      replaceSlash("");
+    }
     else if (item.command.type === "record") replaceSlash(`/${item.command.name} `);
     else replaceSlash(item.command.prompt);
   }
@@ -163,8 +185,20 @@ export function AssistantWorkspace() {
     }
   }, []);
 
-  // Reopen the chat the user had open last time.
+  // Came from "Ask the agent" in a dialog: a new chat with that question typed in.
+  // Otherwise reopen the chat the user had open last time.
   useEffect(() => {
+    const asked = takeAskedQuestion();
+    if (asked) {
+      remember(null);
+      queueMicrotask(() => {
+        setText(asked);
+        const input = inputRef.current;
+        input?.focus();
+        input?.setSelectionRange(asked.length, asked.length);
+      });
+      return;
+    }
     const id = rememberedId();
     if (!id) return;
     let live = true;
@@ -185,6 +219,7 @@ export function AssistantWorkspace() {
     remember(null);
     setConversation(null);
     setFiles([]);
+    setMentions([]);
     setError(null);
     inputRef.current?.focus();
   }
@@ -221,6 +256,7 @@ export function AssistantWorkspace() {
       setConversation(updated);
       setText("");
       setFiles([]);
+      setMentions([]);
       void refetchChats();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "The assistant could not reply. Try again.");
@@ -386,16 +422,25 @@ export function AssistantWorkspace() {
                   </div>
                 ) : (
                   messages.map((m) => (
-                    <div key={m.id} className={cn("flex flex-col gap-2", m.role === "user" ? "items-end" : "items-stretch")}>
+                    <div key={m.id} className={cn("group flex flex-col gap-2", m.role === "user" ? "items-end" : "items-stretch")}>
                       {m.text && (
-                        <p
-                          className={cn(
-                            "whitespace-pre-wrap break-words text-sm leading-relaxed",
-                            m.role === "user" ? "max-w-[80%] rounded-2xl bg-foreground px-4 py-2.5 text-background" : "text-foreground",
-                          )}
-                        >
-                          {m.text}
-                        </p>
+                        <div className={cn("flex flex-col gap-1", m.role === "user" ? "max-w-[80%] items-end" : "items-start")}>
+                          <p
+                            className={cn(
+                              "whitespace-pre-wrap break-words text-sm leading-relaxed",
+                              m.role === "user" ? "rounded-2xl bg-foreground px-4 py-2.5 text-background" : "text-foreground",
+                            )}
+                          >
+                            <MessageText text={m.text} inverted={m.role === "user"} />
+                          </p>
+                          <CopyButton
+                            text={m.text}
+                            className={cn(
+                              "-ml-1.5",
+                              m.role === "user" && "opacity-0 focus-visible:opacity-100 group-hover:opacity-100",
+                            )}
+                          />
+                        </div>
                       )}
                       {m.files.length > 0 && (
                         <div className="flex flex-wrap justify-end gap-1">
@@ -427,7 +472,7 @@ export function AssistantWorkspace() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                void send(text);
+                void send(composed());
               }}
               className="px-5 pb-5"
             >
@@ -451,8 +496,15 @@ export function AssistantWorkspace() {
                 />
               )}
               <div className="rounded-[15px] bg-background p-2">
-                {files.length > 0 && (
+                {(mentions.length > 0 || files.length > 0) && (
                   <div className="flex flex-wrap gap-1 px-2 pt-1">
+                    {mentions.map((m) => (
+                      <MentionChip
+                        key={mentionKey(m)}
+                        mention={m}
+                        onRemove={() => setMentions((all) => all.filter((x) => mentionKey(x) !== mentionKey(m)))}
+                      />
+                    ))}
                     {files.map((f) => (
                       <span key={f.id} className="flex items-center gap-1 rounded-full border border-line px-2.5 py-0.5 text-xs text-secondary">
                         {f.name}
@@ -472,9 +524,12 @@ export function AssistantWorkspace() {
                   }}
                   onKeyDown={(e) => {
                     if (slashKey(e)) return;
-                    if (e.key === "Enter" && !e.shiftKey) {
+                    if (e.key === "Backspace" && text === "" && mentions.length > 0) {
                       e.preventDefault();
-                      void send(text);
+                      setMentions((all) => all.slice(0, -1));
+                    } else if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      void send(composed());
                     }
                   }}
                   rows={2}
@@ -496,17 +551,11 @@ export function AssistantWorkspace() {
                       e.target.value = "";
                     }}
                   />
-                  <button
-                    type="button"
-                    onClick={() => fileRef.current?.click()}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs text-secondary transition-colors hover:bg-mist hover:text-foreground"
-                  >
-                    <Paperclip className="h-4 w-4" /> Attach
-                  </button>
+                  <ComposerPlusMenu onAttach={() => fileRef.current?.click()} />
                   <button
                     type="submit"
                     aria-label="Send"
-                    disabled={sending || !text.trim()}
+                    disabled={sending || (!text.trim() && mentions.length === 0)}
                     className={`inline-flex h-9 w-9 items-center justify-center rounded-xl ${BRAND_GRADIENT} text-white transition-opacity disabled:opacity-40`}
                   >
                     {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizontal className="h-4 w-4" />}

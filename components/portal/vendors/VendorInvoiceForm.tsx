@@ -1,22 +1,26 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Field, inputClass } from "@/components/portal/ui";
 import { Modal } from "@/components/portal/Modal";
 import { Select } from "@/components/portal/Select";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
 import { formatINR } from "@/lib/utils";
-import { api, ApiError, type Vendor, type VendorAssignment, TDS_SECTIONS } from "@/lib/api";
+import { api, ApiError, type BillReading, type Vendor, type VendorAssignment, TDS_SECTIONS } from "@/lib/api";
 import { FIELD_RULES, GST_RATE_OPTIONS, NAME_MAX, NUMBER_RULES, TEXT_MAX, indiaToday, pastDateRule } from "@/lib/validation";
 import { GstField } from "@/components/portal/GstField";
+import { interstateFromGstin } from "@/components/portal/invoices/InvoiceLines";
+import { BillFilePicker } from "@/components/portal/vendors/BillFilePicker";
 
 /**
  * Record a vendor's bill against the vendor's UPS codes (unique project service codes).
  * A bill covers one project; it charges one or more of the vendor's codes there, and its
  * amount is the sum of those lines. GST comes from the rate, TDS from the section, and
  * Optiminastic's commission is kept back from what the vendor is paid. The vendor's own
- * invoice file can be attached. The preview uses the same arithmetic as the server.
+ * invoice file can be picked first: it is read by the AI model and fills the form, and it is
+ * attached to the bill on save. Services are ticked; a ticked one starts at what is left to bill
+ * on it. IGST follows the supplier's GSTIN. The preview uses the same arithmetic as the server.
  *
  * On a vendor's own page pass `vendor`; on the Invoices page pass `vendors` and
  * the form asks which vendor the bill is from.
@@ -83,11 +87,17 @@ export function VendorInvoiceForm({
 function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel: () => void; onSaved: () => void }) {
   const { data: assignments, loading } = useApi<VendorAssignment[]>(`/vendors/${vendor.id}/assignments`);
   const [projectId, setProjectId] = useState<string>("");
+  // Ticked UPS codes and the amount typed on each.
+  const [picked, setPicked] = useState<number[]>([]);
   const [amounts, setAmounts] = useState<Record<number, string>>({});
+  // What was read from the bill. The supplier and invoice fields remount with it as their defaults.
+  const [reading, setReading] = useState<BillReading | null>(null);
+  const [readCount, setReadCount] = useState(0);
+  const [gstin, setGstin] = useState<string>(vendor.gst_number ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [gstRate, setGstRate] = useState("18");
-  const [interstate, setInterstate] = useState(false);
+  const [chosenInterstate, setChosenInterstate] = useState(false);
   const [section, setSection] = useState<string>(vendor.default_tds_section ?? TDS_SECTIONS[0].key);
   const [commissionRate, setCommissionRate] = useState(String(vendor.commission_rate ?? 0));
   const [file, setFile] = useState<File | null>(null);
@@ -102,8 +112,36 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
   const activeProject = projectId || (projects.length === 1 ? projects[0].value : "");
   const codes = (assignments ?? []).filter((a) => String(a.project_id) === activeProject);
   const lines = codes
+    .filter((a) => picked.includes(a.id))
     .map((a) => ({ assignment: a, amount: Number(amounts[a.id] || 0) }))
     .filter((l) => l.amount > 0);
+  // The server sets IGST from the supplier's GSTIN when its state is known; the box only decides otherwise.
+  const gstinInterstate = interstateFromGstin(gstin);
+  const interstate = gstinInterstate ?? chosenInterstate;
+
+  /** A ticked code starts at what is still left to bill on it. */
+  function toggle(a: VendorAssignment, on: boolean) {
+    setPicked((all) => (on ? [...all, a.id] : all.filter((id) => id !== a.id)));
+    if (on && !amounts[a.id] && a.remaining > 0) setAmounts((all) => ({ ...all, [a.id]: String(a.remaining) }));
+  }
+
+  function toggleAll(on: boolean) {
+    for (const a of codes) if (on !== picked.includes(a.id)) toggle(a, on);
+  }
+
+  /** Fill the form from the bill. Fields it could not read keep what they had. */
+  function applyReading(r: BillReading) {
+    setReading(r);
+    setReadCount((n) => n + 1);
+    if (r.supplier_gstin) setGstin(r.supplier_gstin);
+    if (r.gst_rate !== null) setGstRate(String(r.gst_rate));
+    if (r.project_id !== null) setProjectId(String(r.project_id));
+    const matched = r.lines.filter((l) => l.assignment_id !== null);
+    if (matched.length) {
+      setPicked(matched.map((l) => l.assignment_id as number));
+      setAmounts(Object.fromEntries(matched.map((l) => [l.assignment_id as number, String(l.amount)])));
+    }
+  }
   const amount = +lines.reduce((s, l) => s + l.amount, 0).toFixed(2);
   // Codes this bill takes past their agreed cost: shown per row and summed above Save.
   const overruns = lines
@@ -122,7 +160,7 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (lines.length === 0) {
-      setError("Enter an amount against at least one UPS code.");
+      setError("Tick at least one service and enter its amount.");
       return;
     }
     setSaving(true);
@@ -178,15 +216,27 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      {/* Supplier on the bill: the GSTIN is checked with the GST registry and refreshes the name and address. */}
-      <GstField label="GSTIN number" defaultValue={vendor.gst_number} required overwrite />
+    <form
+      onSubmit={onSubmit}
+      // The GSTIN field is uncontrolled; follow it so IGST can be set from its state code.
+      onInput={(e) => {
+        const target = e.target as HTMLInputElement;
+        if (target.name === "gst_number") setGstin(target.value.trim().toUpperCase());
+      }}
+      className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+    >
+      <BillFilePicker vendorId={vendor.id} file={file} onFile={setFile} onRead={applyReading} />
+
+      {/* Supplier on the bill: the GSTIN is checked with the GST registry and refreshes the name and address.
+          Remounted after a bill is read, so the values read become the defaults. */}
+      <Fragment key={readCount}>
+      <GstField label="GSTIN number" defaultValue={reading?.supplier_gstin ?? vendor.gst_number} required overwrite />
       <Field label="COI">
         <input name="coi" {...FIELD_RULES.cin} defaultValue={vendor.coi ?? ""} placeholder="CIN or LLPIN" className={`${inputClass} font-mono`} />
       </Field>
       <div className="sm:col-span-2">
         <Field label="Business name">
-          <input name="business_name" required maxLength={NAME_MAX} defaultValue={vendor.business_name} className={inputClass} />
+          <input name="business_name" required maxLength={NAME_MAX} defaultValue={reading?.supplier_name ?? vendor.business_name} className={inputClass} />
         </Field>
       </div>
       <div className="sm:col-span-2">
@@ -196,7 +246,7 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
             required
             rows={2}
             maxLength={TEXT_MAX}
-            defaultValue={vendor.address ?? ""}
+            defaultValue={reading?.supplier_address ?? vendor.address ?? ""}
             placeholder="Filled from the GSTIN when verified"
             className={`${inputClass} h-auto py-2.5`}
           />
@@ -204,17 +254,19 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
       </div>
 
       <Field label="Invoice number">
-        <input name="invoice_number" required {...FIELD_RULES.invoiceNumber} className={inputClass} />
+        <input name="invoice_number" required {...FIELD_RULES.invoiceNumber} defaultValue={reading?.invoice_number ?? ""} className={inputClass} />
       </Field>
       <Field label="Invoice date">
-        <input name="invoice_date" {...pastDateRule()} required defaultValue={indiaToday()} className={inputClass} />
+        <input name="invoice_date" {...pastDateRule()} required defaultValue={reading?.invoice_date ?? indiaToday()} className={inputClass} />
       </Field>
+      </Fragment>
       <div className="sm:col-span-2">
       <Field label="Project">
         <Select
           value={activeProject}
           onValueChange={(v) => {
             setProjectId(v);
+            setPicked([]);
             setAmounts({});
           }}
           placeholder="Choose the project"
@@ -225,40 +277,28 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
 
       {codes.length > 0 && (
         <fieldset className="flex flex-col gap-3 sm:col-span-2">
-          <legend className="mb-3 text-xs tracking-eyebrow text-secondary">UPS codes (jobs) billed</legend>
-          {codes.map((a) => {
-            const now = Number(amounts[a.id] || 0);
-            const over = now > 0 && now > a.remaining;
-            const left = Math.max(a.remaining, 0);
-            return (
-              <div key={a.id} className="grid grid-cols-1 gap-3 rounded-2xl border border-line p-4 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] sm:items-end">
-                <div className="min-w-0">
-                  <p className="font-mono text-xs text-ink-40">{a.code}</p>
-                  <p className="mt-1 text-sm font-medium leading-snug">{a.service_title}</p>
-                  <p className={"mt-1 text-xs tabular-nums " + (a.remaining <= 0 ? "text-danger" : "text-secondary")}>
-                    Agreed {formatINR(a.agreed_cost)} ·{" "}
-                    {a.remaining < 0
-                      ? `already ${formatINR(-a.remaining)} over`
-                      : `${formatINR(left)} left${a.invoiced > 0 ? ` (${formatINR(a.invoiced)} billed)` : ""}`}
-                  </p>
-                </div>
-                <Field label="Amount before GST (₹)">
-                  <input
-                    {...NUMBER_RULES.money}
-                    value={amounts[a.id] ?? ""}
-                    onChange={(e) => setAmounts((all) => ({ ...all, [a.id]: e.target.value }))}
-                    aria-label={`Amount billed against ${a.code}`}
-                    className={inputClass + (over ? " border-warning" : "")}
-                  />
-                </Field>
-                {over && (
-                  <p className="text-xs leading-snug text-warning sm:col-span-2">
-                    {formatINR(now - left)} over the agreed cost. Only {formatINR(left)} is left to bill on this code.
-                  </p>
-                )}
-              </div>
-            );
-          })}
+          <div className="flex items-center justify-between gap-3">
+            <legend className="text-xs tracking-eyebrow text-secondary">Services (UPS codes) on this bill</legend>
+            <label className="flex items-center gap-2 text-xs text-secondary">
+              <input
+                type="checkbox"
+                checked={codes.every((a) => picked.includes(a.id))}
+                onChange={(e) => toggleAll(e.target.checked)}
+                className="accent-foreground"
+              />
+              Select all
+            </label>
+          </div>
+          {codes.map((a) => (
+            <CodeRow
+              key={a.id}
+              assignment={a}
+              picked={picked.includes(a.id)}
+              amount={amounts[a.id] ?? ""}
+              onPick={(on) => toggle(a, on)}
+              onAmount={(v) => setAmounts((all) => ({ ...all, [a.id]: v }))}
+            />
+          ))}
         </fieldset>
       )}
 
@@ -280,17 +320,16 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
           className={inputClass}
         />
       </Field>
-      <Field label="Invoice file (optional)">
-        <input
-          type="file"
-          accept="application/pdf,image/png,image/jpeg,image/webp"
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          className={`${inputClass} h-auto py-2 file:mr-3 file:rounded-lg file:border-0 file:bg-mist file:px-3 file:py-1.5 file:text-sm`}
-        />
-      </Field>
       <label className="flex items-center gap-2 text-sm font-light text-secondary sm:col-span-2">
-        <input type="checkbox" checked={interstate} onChange={(e) => setInterstate(e.target.checked)} className="accent-foreground" />
+        <input
+          type="checkbox"
+          checked={interstate}
+          disabled={gstinInterstate !== null}
+          onChange={(e) => setChosenInterstate(e.target.checked)}
+          className="accent-foreground"
+        />
         Vendor is in another state (IGST instead of CGST + SGST)
+        {gstinInterstate !== null && <span className="text-xs text-ink-40">· set from the GSTIN (state {gstin.slice(0, 2)})</span>}
       </label>
       {!vendor.gst_number && gst > 0 && (
         <p className="text-xs text-warning sm:col-span-2">
@@ -346,5 +385,62 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
         </Button>
       </div>
     </form>
+  );
+}
+
+/** One UPS code: ticked to bill it, with its amount and what is left on its agreed cost. */
+function CodeRow({
+  assignment: a,
+  picked,
+  amount,
+  onPick,
+  onAmount,
+}: {
+  assignment: VendorAssignment;
+  picked: boolean;
+  amount: string;
+  onPick: (on: boolean) => void;
+  onAmount: (value: string) => void;
+}) {
+  const now = Number(amount || 0);
+  const left = Math.max(a.remaining, 0);
+  const over = picked && now > 0 && now > a.remaining;
+  return (
+    <div
+      className={
+        "grid grid-cols-1 gap-3 rounded-2xl border p-4 transition-colors sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] sm:items-end " +
+        (picked ? "border-foreground/25" : "border-line")
+      }
+    >
+      <label className="flex min-w-0 cursor-pointer items-start gap-3">
+        <input type="checkbox" checked={picked} onChange={(e) => onPick(e.target.checked)} className="mt-1 accent-foreground" />
+        <span className="min-w-0">
+          <span className="block font-mono text-xs text-ink-40">{a.code}</span>
+          <span className="mt-1 block text-sm font-medium leading-snug">{a.service_title}</span>
+          <span className={"mt-1 block text-xs tabular-nums " + (a.remaining <= 0 ? "text-danger" : "text-secondary")}>
+            Agreed {formatINR(a.agreed_cost)} ·{" "}
+            {a.remaining < 0
+              ? `already ${formatINR(-a.remaining)} over`
+              : `${formatINR(left)} left${a.invoiced > 0 ? ` (${formatINR(a.invoiced)} billed)` : ""}`}
+          </span>
+        </span>
+      </label>
+      {picked && (
+        <Field label="Amount before GST (₹)">
+          <input
+            {...NUMBER_RULES.money}
+            value={amount}
+            onChange={(e) => onAmount(e.target.value)}
+            aria-label={`Amount billed against ${a.code}`}
+            className={inputClass + (over ? " border-warning" : "")}
+          />
+        </Field>
+      )}
+      {over && (
+        <p className="text-xs leading-snug text-warning sm:col-span-2">
+          {formatINR(now - left)} over the agreed cost. Only {formatINR(left)} is left to bill on this code.
+        </p>
+      )}
+    </div>
   );
 }
