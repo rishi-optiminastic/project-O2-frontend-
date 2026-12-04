@@ -73,7 +73,7 @@ export const SLASH_COMMANDS: Command[] = [
     })),
   },
   {
-    type: "record", name: "bills", hint: "Open or ask about a vendor bill", icon: ReceiptText,
+    type: "record", name: "bills", hint: "Open or ask about a vendor invoice", icon: ReceiptText,
     source: source<VendorInvoice>("/vendors/invoices/all", false, (b) => ({
       id: b.id, title: b.invoice_number, subtitle: `${formatINR(b.amount_payable)} payable · ${b.status}`,
       href: `/portal/vendors/${b.vendor_id}`, mention: { kind: "vendor_invoice", id: b.id, label: b.invoice_number },
@@ -95,7 +95,7 @@ export const SLASH_COMMANDS: Command[] = [
   },
   {
     type: "prompt", name: "summary", hint: "Today's finance summary", icon: Sunrise,
-    prompt: "Give me today's finance summary: money to collect, bills to pay, payment requests waiting and anything overdue.",
+    prompt: "Give me today's finance summary: money to collect, vendor invoices to pay, payment requests waiting and anything overdue.",
   },
   {
     type: "prompt", name: "overdue", hint: "Client invoices past their due date", icon: AlarmClock,
@@ -103,7 +103,7 @@ export const SLASH_COMMANDS: Command[] = [
   },
   {
     type: "prompt", name: "payables", hint: "What we owe vendors", icon: Wallet,
-    prompt: "What do we owe vendors right now? List unpaid bills by vendor with the amount payable.",
+    prompt: "What do we owe vendors right now? List unpaid vendor invoices by vendor with the amount payable.",
   },
   {
     type: "prompt", name: "pending", hint: "Payment requests waiting for me", icon: ShieldCheck,
@@ -115,11 +115,11 @@ export const SLASH_COMMANDS: Command[] = [
   },
   {
     type: "prompt", name: "gst", hint: "GST collected and paid this month", icon: Percent,
-    prompt: "Summarise GST collected on our invoices and GST paid on vendor bills this month.",
+    prompt: "Summarise GST collected on our invoices and GST paid on vendor invoices this month.",
   },
   {
     type: "prompt", name: "tds", hint: "TDS deducted this month", icon: BadgeIndianRupee,
-    prompt: "How much TDS have we deducted from vendor bills this month, by section?",
+    prompt: "How much TDS have we deducted from vendor invoices this month, by section?",
   },
 ];
 

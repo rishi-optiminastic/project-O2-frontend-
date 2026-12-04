@@ -15,7 +15,7 @@ import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
 import { formatDate, formatINR } from "@/lib/utils";
 import { taxSplit } from "@/lib/invoice";
-import { api, ApiError, type ProjectDetail, type ProjectVendor, type WorkOrderSent } from "@/lib/api";
+import { api, ApiError, type MouSent, type ProjectDetail, type ProjectVendor, type WorkOrderSent } from "@/lib/api";
 
 type ProjectTab = "overview" | "client" | "vendors" | "margin";
 const PROJECT_TABS: ProjectTab[] = ["overview", "client", "vendors", "margin"];
@@ -90,6 +90,23 @@ export default function ProjectDetailPage() {
       return r.emailed
         ? `Work order ${r.work_order_number} emailed to ${r.to_email}.`
         : `Email isn't set up, so nothing was sent. Download work order ${r.work_order_number} and send it to ${r.to_email} yourself.`;
+    });
+  }
+
+  function downloadMou() {
+    run("mou-download", async () => {
+      await api.download(`/projects/${id}/mou.pdf`, `MOU-${project?.code ?? id}.pdf`);
+      return "MOU downloaded.";
+    });
+  }
+
+  function emailMou() {
+    run("mou-email", async () => {
+      const r = await api.post<MouSent>(`/projects/${id}/mou/send`);
+      const copied = r.cc.length ? ` (copied to ${r.cc.join(", ")})` : "";
+      return r.emailed
+        ? `MOU emailed to ${r.to_email}${copied}.`
+        : `Email isn't set up, so nothing was sent. Download the MOU and send it to ${r.to_email} yourself.`;
     });
   }
 
@@ -300,6 +317,29 @@ export default function ProjectDetailPage() {
               {billedCard}
               {leftToBillCard}
             </div>
+            {project?.client_id && (
+              <Panel>
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h2 className="text-sm font-medium tracking-eyebrow text-secondary">Client MOU</h2>
+                    <p className="mt-1 text-sm">
+                      {project.mou_sent_at ? `Emailed ${formatDate(project.mou_sent_at)}` : "Not sent yet"}
+                    </p>
+                  </div>
+                  {canManage && (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button size="sm" variant="secondary" magnetic={false} onClick={downloadMou} disabled={busy !== null}>
+                        <Download className="h-4 w-4" /> {busy === "mou-download" ? "Downloading…" : "Download MOU"}
+                      </Button>
+                      <Button size="sm" magnetic={false} onClick={emailMou} disabled={busy !== null}>
+                        <Mail className="h-4 w-4" />{" "}
+                        {busy === "mou-email" ? "Sending…" : project.mou_sent_at ? "Re-send MOU" : "Send MOU to client"}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </Panel>
+            )}
             <section className="flex flex-col gap-4" aria-label="Client invoices">
               <h2 className="text-sm font-medium tracking-eyebrow text-secondary">Client invoices for this project</h2>
               {project && project.client_invoices.length > 0 ? (

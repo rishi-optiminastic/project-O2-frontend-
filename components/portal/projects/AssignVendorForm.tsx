@@ -56,7 +56,7 @@ function rowsFrom(project: ProjectDetail, canEditGroup: boolean): MapRow[] {
 
 const TITLE = "Assign vendors";
 const DESCRIPTION =
-  "Pick the vendor for each service and their cost before GST. Each mapping gets its own UPS code; vendor bills and payments are mapped to it.";
+  "Pick the vendor for each service and their cost before GST. Each mapping gets its own UPS code; vendor invoices and payments are mapped to it.";
 
 /** The Assign vendors dialog on a project's page. */
 export function AssignVendorForm({
@@ -354,7 +354,7 @@ function SavedCodes({ before, after, onClose }: { before: ProjectDetail; after: 
         </p>
         <p className="mt-1 text-sm text-secondary">
           {codes.length > 0
-            ? "Each mapping has its UPS code. It is printed on the vendor's work order and quoted on their bills."
+            ? "Each mapping has its UPS code. It is printed on the vendor's work order and quoted on their invoices."
             : "No vendor is mapped yet. Assign vendors any time from the project page."}
         </p>
       </div>

@@ -7,6 +7,7 @@ import { AnimatedNumber } from "@/components/portal/AnimatedNumber";
 import { MonthFilter } from "@/components/portal/MonthFilter";
 import { Tabs, type TabItem } from "@/components/portal/Tabs";
 import { ClientTdsTab, PurchaseGstTab, SalesGstTab, VendorTdsTab } from "@/components/portal/taxation/TaxRegisters";
+import { ClientForm16A } from "@/components/portal/taxation/ClientForm16A";
 import { useApi } from "@/lib/useApi";
 import { useMonth, withMonth } from "@/lib/month";
 import { formatINR } from "@/lib/utils";
@@ -49,7 +50,7 @@ export default function TaxationPage() {
         />
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard label="GST to pay" tone={data?.net_gst_payable ? "danger" : "success"} value={amount(data?.net_gst_payable)} sub={gstSub} />
+          <MetricCard label="GST payable" tone={data?.net_gst_payable ? "danger" : "success"} value={amount(data?.net_gst_payable)} sub={gstSub} />
           <MetricCard label="GST on sales" tone="info" value={amount(data?.output_gst.total)} sub={`${data?.sales_count ?? 0} tax invoices`} />
           <MetricCard
             label="Input GST credit"
@@ -65,7 +66,12 @@ export default function TaxationPage() {
           <TabIntro tab={tab} summary={data} />
           {tab === "sales" && <SalesGstTab month={month} />}
           {tab === "purchases" && <PurchaseGstTab month={month} />}
-          {tab === "client-tds" && <ClientTdsTab month={month} onChanged={refetch} />}
+          {tab === "client-tds" && (
+            <>
+              <ClientForm16A onChanged={refetch} />
+              <ClientTdsTab month={month} onChanged={refetch} />
+            </>
+          )}
           {tab === "vendor-tds" && <VendorTdsTab month={month} onChanged={refetch} />}
         </div>
       </div>
@@ -78,9 +84,9 @@ function TabIntro({ tab, summary }: { tab: TabKey; summary: TaxationSummary | nu
   const s = summary;
   const text: Record<TabKey, string> = {
     sales: `GST charged on tax invoices issued this month (output GST).${s ? ` CGST ${formatINR(s.output_gst.cgst)}, SGST ${formatINR(s.output_gst.sgst)}, IGST ${formatINR(s.output_gst.igst)}.` : ""} Paid and pending split each invoice into principal and GST in proportion; client TDS counts as paid.`,
-    purchases: "GST on vendor bills. It reduces the GST you pay only when the vendor has a GSTIN.",
-    "client-tds": `TDS clients deducted from what they paid us${s ? ` (${formatINR(s.client_tds_deducted)})` : ""}. Collect each client's Form 16A so the credit can be claimed in our return.`,
-    "vendor-tds": `TDS we deducted from vendor bills${s ? ` (${formatINR(s.vendor_tds_deducted)}, ${formatINR(s.vendor_tds_deposited)} deposited)` : ""}. Deposit it with the government by the due date and record the challan.`,
+    purchases: "GST on vendor invoices. It reduces the GST you pay only when the vendor has a GSTIN.",
+    "client-tds": `TDS clients deducted from what they paid us${s ? ` (${formatINR(s.client_tds_deducted)})` : ""}. Upload each client's Form 16A so the credit can be claimed in our return; a certificate short of the receipts is TDS the client has not deposited.`,
+    "vendor-tds": `TDS we deducted from vendor invoices${s ? ` (${formatINR(s.vendor_tds_deducted)}, ${formatINR(s.vendor_tds_deposited)} deposited)` : ""}. Deposit it with the government by the due date and record the challan.`,
   };
   return <p className="text-sm font-light text-secondary">{text[tab]}</p>;
 }

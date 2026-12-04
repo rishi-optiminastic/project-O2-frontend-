@@ -19,7 +19,7 @@ import {
 import { Modal, ModalFooter } from "@/components/portal/Modal";
 import { agentLabel } from "@/components/portal/AgentSelect";
 import { ClientFields, clientBody } from "@/components/portal/clients/ClientFields";
-import { ClientDocumentsPanel } from "@/components/portal/clients/ClientDocuments";
+import { ClientMouPanel } from "@/components/portal/clients/ClientMou";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
@@ -38,7 +38,7 @@ export default function ClientDetailPage() {
   const { hasRole } = useAuth();
   const canManage = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
   const [editOpen, setEditOpen] = useState(false);
-  const [view, setView] = useState<"overview" | "invoices">("overview");
+  const [view, setView] = useState<"overview" | "invoices" | "mou">("overview");
 
   const { data: client, loading, refetch } = useApi<Client>(id ? `/clients/${id}` : null);
   const [month] = useMonth();
@@ -113,12 +113,13 @@ export default function ClientDetailPage() {
           </div>
         </motion.div>
 
-        {/* Sections: overview of the client, and its invoices */}
+        {/* Sections: overview of the client, its invoices and its MOU */}
         <motion.div variants={fadeUp} className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Tabs
             tabs={[
               { key: "overview", label: "Overview" },
               { key: "invoices", label: "Invoices", badge: rows.length || undefined },
+              { key: "mou", label: "MOU" },
             ]}
             active={view}
             onChange={setView}
@@ -146,8 +147,8 @@ export default function ClientDetailPage() {
                   <DataField label="GST number" value={client?.gst_number} mono />
                   <DataField label="Certificate of incorporation" value={client?.coi || (client ? "—" : null)} mono />
                   <DataField
-                    label="Other emails"
-                    value={client ? (client.other_emails?.length ? client.other_emails.join(", ") : "None") : null}
+                    label="CC emails"
+                    value={client ? (client.cc_emails?.length ? client.cc_emails.join(", ") : "None") : null}
                   />
                   <DataField
                     label="MSME"
@@ -173,13 +174,11 @@ export default function ClientDetailPage() {
                 </div>
               </Panel>
             </motion.div>
-
-            {client && (
-              <motion.div variants={fadeUp}>
-                <ClientDocumentsPanel client={client} canManage={canManage} onChanged={refetch} />
-              </motion.div>
-            )}
           </>
+        ) : view === "mou" ? (
+          <motion.div variants={fadeUp}>
+            {client ? <ClientMouPanel client={client} canManage={canManage} onChanged={refetch} /> : <Empty message="Loading…" />}
+          </motion.div>
         ) : (
           <motion.div variants={fadeUp} className="flex flex-col gap-4">
             {rows.length > 0 ? (

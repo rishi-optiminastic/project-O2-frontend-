@@ -61,7 +61,7 @@ export function VendorInvoicesTab() {
           label="Total invoice value"
           tone="info"
           value={loading ? "—" : formatINR(total("invoice_amount") + total("gst_amount"))}
-          sub={`${taxSplit(total("invoice_amount"), total("gst_amount"))} · ${rows.length} bill${rows.length === 1 ? "" : "s"}`}
+          sub={`${taxSplit(total("invoice_amount"), total("gst_amount"))} · ${rows.length} invoice${rows.length === 1 ? "" : "s"}`}
         />
         <MetricCard label="TDS to deduct" tone="warning" value={loading ? "—" : formatINR(total("tds_amount"))} sub="Deposited from Taxation" />
         <MetricCard label="Paid to vendors" tone="success" value={loading ? "—" : formatINR(total("amount_payable"))} sub="Net payable less Optiminastic commission" />

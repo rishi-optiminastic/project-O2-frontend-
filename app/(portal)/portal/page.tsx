@@ -12,7 +12,9 @@ import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
 import { formatINR } from "@/lib/utils";
 import { fadeUp, stagger } from "@/lib/motion";
-import type { DashboardSummary, CashflowPoint } from "@/lib/api";
+import type { DashboardSummary, CashflowPoint, ProfitOverview } from "@/lib/api";
+import { taxSplit } from "@/lib/invoice";
+import { PROFIT_ROLES, ProfitAlerts, rateText } from "@/components/portal/profit/ProfitAlerts";
 import { MonthFilter } from "@/components/portal/MonthFilter";
 import { useMonth, withMonth } from "@/lib/month";
 
@@ -26,6 +28,9 @@ export default function DashboardPage() {
   const canApprovals = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
   const [month] = useMonth();
   const { data, loading } = useApi<DashboardSummary>(withMonth("/dashboard/summary", month));
+  // Profit and its alerts: the CEO (who is alerted) and the CFO.
+  const canProfit = hasRole(...PROFIT_ROLES);
+  const { data: profit } = useApi<ProfitOverview>(canProfit ? withMonth("/dashboard/profit", month) : null);
   const [range, setRange] = useState<Range>("Monthly");
 
   // Real received-revenue series for the selected range (buckets actual payments).
@@ -95,12 +100,42 @@ export default function DashboardPage() {
             sub="Awaiting CEO sign-off"
           />
           <MetricCard
-            label="GST TO PAY"
+            label="GST PAYABLE"
             tone={data?.gst_payable ? "danger" : "success"}
             value={loading ? "—" : <AnimatedNumber value={data?.gst_payable ?? 0} format={formatINR} />}
             sub="Sales GST less input credit"
           />
         </motion.div>
+
+        {canProfit && (
+          <motion.div variants={item} className="grid gap-4 sm:grid-cols-2">
+            <MetricCard
+              label="TOTAL INVOICE VALUE"
+              tone="info"
+              value={profit ? <AnimatedNumber value={profit.invoice_total} format={formatINR} /> : "—"}
+              sub={profit ? taxSplit(profit.invoice_taxable, profit.invoice_gst) : undefined}
+            />
+            <MetricCard
+              label="PROFIT"
+              tone={
+                !profit || profit.profit_rate === null
+                  ? undefined
+                  : profit.profit_rate < profit.minimum_rate
+                    ? "danger"
+                    : profit.profit_rate < profit.alert_rate
+                      ? "warning"
+                      : "success"
+              }
+              value={profit ? <AnimatedNumber value={profit.profit} format={formatINR} /> : "—"}
+              sub={profit ? `${rateText(profit.profit_rate)} · client invoices less ${formatINR(profit.vendor_cost)} vendor invoices` : undefined}
+            />
+          </motion.div>
+        )}
+        {profit && profit.low_profit_projects.length > 0 && (
+          <motion.div variants={item}>
+            <ProfitAlerts overview={profit} />
+          </motion.div>
+        )}
 
         {/* Revenue trend — pixel chart */}
         <motion.div variants={item}>

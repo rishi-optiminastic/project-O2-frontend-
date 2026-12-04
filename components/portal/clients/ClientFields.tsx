@@ -14,21 +14,21 @@ const MSME_OPTIONS = [
   { value: "yes", label: "Yes" },
 ];
 
-/** Most addresses a client can add besides its official email (mirrors MAX_OTHER_EMAILS in the backend). */
-const MAX_OTHER_EMAILS = 10;
-/** The extra addresses travel in this hidden field as JSON, so the form can stay uncontrolled. */
-const OTHER_EMAILS_FIELD = "other_emails_json";
+/** Most CC addresses a client can have (mirrors MAX_CC_EMAILS in the backend). */
+const MAX_CC_EMAILS = 10;
+/** The CC addresses travel in this hidden field as JSON, so the form can stay uncontrolled. */
+const CC_EMAILS_FIELD = "cc_emails_json";
 
 /**
  * The client intake fields, shared by the create and edit forms. Everything is required except
- * the COI. Besides the official email a client can have more addresses; invoices go to all of them.
+ * the COI. Invoices go to the official email, with any CC addresses copied.
  */
 export function ClientFields({ client, agents }: { client?: Client; agents: AgentOption[] | null }) {
   const [msme, setMsme] = useState(client?.msme ?? false);
-  const [otherEmails, setOtherEmails] = useState<string[]>(client?.other_emails ?? []);
+  const [ccEmails, setCcEmails] = useState<string[]>(client?.cc_emails ?? []);
 
   function setEmail(index: number, value: string) {
-    setOtherEmails((all) => all.map((e, i) => (i === index ? value : e)));
+    setCcEmails((all) => all.map((e, i) => (i === index ? value : e)));
   }
 
   return (
@@ -40,10 +40,10 @@ export function ClientFields({ client, agents }: { client?: Client; agents: Agen
         <input name="email" type="email" required defaultValue={client?.email} className={inputClass} />
       </Field>
 
-      {/* More addresses that receive the client's invoices. */}
+      {/* Addresses copied on the client's invoice emails. */}
       <fieldset className="flex flex-col gap-2 sm:col-span-2">
-        <legend className="mb-2 text-xs tracking-eyebrow text-secondary">Other emails (optional)</legend>
-        {otherEmails.map((email, i) => (
+        <legend className="mb-2 text-xs tracking-eyebrow text-secondary">CC emails (optional)</legend>
+        {ccEmails.map((email, i) => (
           <div key={i} className="flex gap-2">
             <input
               type="email"
@@ -51,12 +51,12 @@ export function ClientFields({ client, agents }: { client?: Client; agents: Agen
               value={email}
               onChange={(e) => setEmail(i, e.target.value)}
               placeholder="accounts@client.com"
-              aria-label={`Other email ${i + 1}`}
+              aria-label={`CC email ${i + 1}`}
               className={inputClass}
             />
             <button
               type="button"
-              onClick={() => setOtherEmails((all) => all.filter((_, j) => j !== i))}
+              onClick={() => setCcEmails((all) => all.filter((_, j) => j !== i))}
               aria-label={`Remove ${email || "this email"}`}
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-40 transition-colors hover:bg-mist hover:text-foreground"
             >
@@ -67,15 +67,15 @@ export function ClientFields({ client, agents }: { client?: Client; agents: Agen
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={() => setOtherEmails((all) => [...all, ""])}
-            disabled={otherEmails.length >= MAX_OTHER_EMAILS}
+            onClick={() => setCcEmails((all) => [...all, ""])}
+            disabled={ccEmails.length >= MAX_CC_EMAILS}
             className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-secondary transition-colors hover:text-foreground disabled:opacity-40"
           >
-            <Plus className="h-3.5 w-3.5" /> Add another email
+            <Plus className="h-3.5 w-3.5" /> Add CC email
           </button>
-          <span className="text-xs text-ink-40">Invoices and proformas are emailed to the official email and all of these.</span>
+          <span className="text-xs text-ink-40">Invoices and proformas go to the official email, with these copied (CC).</span>
         </div>
-        <input type="hidden" name={OTHER_EMAILS_FIELD} value={JSON.stringify(otherEmails.map((e) => e.trim()).filter(Boolean))} />
+        <input type="hidden" name={CC_EMAILS_FIELD} value={JSON.stringify(ccEmails.map((e) => e.trim()).filter(Boolean))} />
       </fieldset>
 
       <GstField defaultValue={client?.gst_number} required />
@@ -111,10 +111,10 @@ export function ClientFields({ client, agents }: { client?: Client; agents: Agen
 
 /** The request body for the fields above. */
 export function clientBody(fd: FormData) {
-  const { [OTHER_EMAILS_FIELD]: otherEmails, ...fields } = Object.fromEntries(fd);
+  const { [CC_EMAILS_FIELD]: ccEmails, ...fields } = Object.fromEntries(fd);
   return {
     ...fields,
-    other_emails: JSON.parse(String(otherEmails ?? "[]")) as string[],
+    cc_emails: JSON.parse(String(ccEmails ?? "[]")) as string[],
     agent_id: Number(fd.get("agent_id")),
     msme: fd.get("msme") === "yes",
   };

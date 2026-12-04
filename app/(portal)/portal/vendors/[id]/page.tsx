@@ -32,6 +32,7 @@ import { Tabs } from "@/components/portal/Tabs";
 import { PORTAL_EVENTS, usePortalEvent } from "@/lib/events";
 import { useMonth, withMonth } from "@/lib/month";
 import { BillPaidOn } from "@/components/portal/vendors/BillPaidOn";
+import { VendorPan } from "@/components/portal/vendors/VendorPan";
 
 export default function VendorDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -233,7 +234,10 @@ export default function VendorDetailPage() {
             <h2 className="mb-5 text-sm font-medium tracking-eyebrow text-secondary">Tax &amp; registration</h2>
             <div className="grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
               <DataField label="GST number" value={vendor?.gst_number} mono />
-              <DataField label="PAN" value={vendor?.pan} mono />
+              <DataField
+                label="PAN"
+                value={vendor ? <VendorPan vendor={vendor} canCheck={canAddInvoice} onChecked={setVendor} /> : null}
+              />
               <DataField
                 label="MSME"
                 value={vendor ? (vendor.msme ? `Yes${vendor.msme_number ? ` · ${vendor.msme_number}` : ""}` : "No") : null}
@@ -241,7 +245,7 @@ export default function VendorDetailPage() {
               />
               <DataField label="COI" value={vendor?.coi || (vendor ? "—" : null)} mono />
               <DataField
-                label="TDS section on bills"
+                label="TDS section on invoices"
                 value={vendor ? (TDS_SECTIONS.find((t) => t.key === vendor.default_tds_section) ?? TDS_SECTIONS[0]).label + ` (${(TDS_SECTIONS.find((t) => t.key === vendor.default_tds_section) ?? TDS_SECTIONS[0]).rate}%)` : null}
               />
               <DataField label="Percentage (rate) · commission" value={vendor ? `${vendor.commission_rate ?? 0}%` : null} />

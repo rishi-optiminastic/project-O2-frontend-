@@ -57,7 +57,7 @@ const ATTACH_ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.csv,.xlsx";
 const NEW_CHAT = "New chat";
 const EXAMPLES: { icon: LucideIcon; title: string; prompt: string }[] = [
   { icon: Receipt, title: "Receivables", prompt: "What is still unpaid this month?" },
-  { icon: Truck, title: "Vendor bills", prompt: "Show VENDOR 1's bills that are still due" },
+  { icon: Truck, title: "Vendor invoices", prompt: "Show VENDOR 1's invoices that are still due" },
   { icon: FolderKanban, title: "Projects", prompt: "Create a project for lokmat" },
   { icon: ShieldCheck, title: "Approvals", prompt: "Which payment requests are waiting for my approval?" },
 ];

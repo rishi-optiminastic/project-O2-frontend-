@@ -21,7 +21,7 @@ const KINDS: Record<MentionKind, { icon: LucideIcon; href: (id: number) => strin
   client: { icon: Users, href: (id) => `/portal/clients/${id}`, noun: "Client" },
   vendor: { icon: Truck, href: (id) => `/portal/vendors/${id}`, noun: "Vendor" },
   invoice: { icon: FileText, href: (id) => `/portal/invoices/${id}`, noun: "Client invoice" },
-  vendor_invoice: { icon: ReceiptText, href: () => null, noun: "Vendor bill" },
+  vendor_invoice: { icon: ReceiptText, href: () => null, noun: "Vendor invoice" },
   project: { icon: FolderKanban, href: (id) => `/portal/projects/${id}`, noun: "Project" },
   approval: { icon: ShieldCheck, href: () => "/portal/approvals", noun: "Payment request" },
 };

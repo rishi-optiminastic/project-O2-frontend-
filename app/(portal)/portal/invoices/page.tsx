@@ -23,7 +23,7 @@ const TYPES: TabItem<InvoiceType>[] = [
 const DESCRIPTIONS: Record<InvoiceType, string> = {
   pi: "Client proformas: raised against a project, approved by a coordinator, then confirmed by the client.",
   ti: "Client tax invoices issued from approved proformas. They lock once a receipt is recorded.",
-  vendor: "Bills from vendors, with the GST and TDS on each, and the payments made against them.",
+  vendor: "Invoices from vendors, with the GST and TDS on each, and the payments made against them.",
 };
 
 // The chosen type lives in the URL (?type=ti), so a refresh or a shared link keeps it.

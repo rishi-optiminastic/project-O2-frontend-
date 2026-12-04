@@ -117,10 +117,11 @@ export const api = {
     return request<GstLookupResult>(`/gst/${encodeURIComponent(gstin.trim().toUpperCase())}`);
   },
 
-  /** Send a single file as multipart form data under the field name "file". */
-  upload<T>(path: string, file: File) {
+  /** Send a single file as multipart form data under the field name "file", with any other form fields. */
+  upload<T>(path: string, file: File, fields: Record<string, string> = {}) {
     const fd = new FormData();
     fd.append("file", file);
+    for (const [name, value] of Object.entries(fields)) fd.append(name, value);
     return request<T>(path, { method: "POST", body: fd });
   },
 
@@ -194,6 +195,34 @@ export interface DashboardSummary {
   recent_invoices: RecentInvoice[];
   approvals_queue: ApprovalQueueItem[];
   cashflow: { label: string; value: number }[];
+}
+
+/** A project whose profit is under the CEO alert rate. */
+export interface ProjectProfit {
+  project_id: number;
+  code: string;
+  title: string;
+  client_name: string | null;
+  billed: number;
+  vendor_cost: number;
+  profit: number;
+  /** % of billed; null when nothing is billed yet. */
+  profit_rate: number | null;
+  /** Under the 1% minimum, or under the 9.4% alert rate. */
+  level: "below_minimum" | "below_alert" | null;
+}
+
+/** Client invoices less vendor invoices (before GST) for the period, and the low-profit projects. */
+export interface ProfitOverview {
+  alert_rate: number;
+  minimum_rate: number;
+  invoice_taxable: number;
+  invoice_gst: number;
+  invoice_total: number;
+  vendor_cost: number;
+  profit: number;
+  profit_rate: number | null;
+  low_profit_projects: ProjectProfit[];
 }
 
 export interface CashflowPoint {
@@ -298,7 +327,8 @@ export interface Client {
   legal_name?: string | null;
   email: string;
   /** More addresses that also receive the client's invoices. */
-  other_emails?: string[];
+  /** Copied (CC) on the client's invoice emails. */
+  cc_emails?: string[];
   phone?: string | null;
   billing_address?: string | null;
   gst_number?: string | null;
@@ -309,9 +339,8 @@ export interface Client {
   category?: string | null;
   notes?: string | null;
   agent_id: number;
-  /** File names of the uploaded MOU and proposal, when present. */
+  /** File name of the uploaded MOU, when present. */
   mou_name?: string | null;
-  proposal_name?: string | null;
   created_at: string;
 }
 
@@ -528,6 +557,9 @@ export interface Vendor {
   coi?: string | null;
   /** Taken from the GSTIN. */
   pan?: string | null;
+  /** The PAN check: operative, inoperative (not linked to Aadhaar) or invalid. Null: never checked. */
+  pan_status?: PanStatus | null;
+  pan_checked_at?: string | null;
   bank_accounts: VendorBankAccount[];
   tax_applicable?: boolean;
   compliance_documents?: string | null;
@@ -693,6 +725,8 @@ export interface ServiceMargin {
 }
 
 export interface ProjectDetail extends Project {
+  /** When the client MOU was last emailed; null if it never was. */
+  mou_sent_at: string | null;
   vendor_invoices: {
     id: number;
     vendor_id: number;
@@ -712,6 +746,12 @@ export interface ProjectDetail extends Project {
     total_amount: number;
     status: string;
   }[];
+}
+
+export interface MouSent {
+  to_email: string;
+  cc: string[];
+  emailed: boolean;
 }
 
 export interface WorkOrderSent {
@@ -903,6 +943,36 @@ export interface PurchaseGstRow {
   itc_eligible: boolean;
 }
 
+export type PanStatus = "operative" | "inoperative" | "invalid";
+
+/** TDS on a vendor whose PAN is inoperative or invalid. Mirrors NO_PAN_TDS_RATE in the backend. */
+export const NO_PAN_TDS_RATE = 20;
+
+/** The TDS rate on a vendor invoice: the section's, raised to 20% for an inoperative or invalid PAN. */
+export function vendorTdsRate(sectionRate: number, panStatus: PanStatus | null | undefined): number {
+  if (sectionRate <= 0 || (panStatus !== "inoperative" && panStatus !== "invalid")) return sectionRate;
+  return Math.max(sectionRate, NO_PAN_TDS_RATE);
+}
+
+/** A client's Form 16A for a quarter, compared with the TDS on their receipts in it. */
+export interface ClientTdsCertificate {
+  id: number;
+  client_id: number;
+  client_name: string;
+  /** "2026-27"; quarter 1 is April to June. */
+  financial_year: string;
+  quarter: number;
+  certificate_number: string;
+  certificate_date: string;
+  tds_amount: number;
+  file_name: string;
+  recorded_tds: number;
+  receipts: number;
+  /** Certificate less receipts: below zero is TDS the client has not deposited. */
+  difference: number;
+  status: "matched" | "short" | "excess";
+}
+
 export interface ClientTdsRow {
   payment_id: number;
   payment_date: string;
@@ -1087,7 +1157,7 @@ export interface AssistantCommand {
   prompt: string;
 }
 
-/** A UPS code cash can be recorded against. */
+/** A UPS code cash can be recorded against, with the cash it has carried each way. */
 export interface UpsCode {
   id: number;
   code: string;
@@ -1095,17 +1165,37 @@ export interface UpsCode {
   project_code: string;
   project_title: string;
   service_title: string;
+  vendor_id: number;
   vendor_name: string;
+  /** The code's amount (agreed cost before GST): the most cash it can carry each way. */
+  agreed_cost: number;
+  cash_received: number;
+  cash_paid: number;
 }
 
-/** Cash received (IN) or paid out to an agent (OUT), divided equally over UPS codes. */
+/** Someone who carries cash. The built-in Group Co agent earns no commission. */
+export interface CashAgent {
+  id: number;
+  name: string;
+  phone: string | null;
+  commission_rate: number;
+  is_group_company: boolean;
+  is_active: boolean;
+}
+
+/** Cash received from a vendor (IN) or paid out (OUT), through a cash agent, divided equally over UPS codes. */
 export interface CashEntry {
   id: number;
   direction: "IN" | "OUT";
   entry_date: string;
   amount: number;
-  agent_id: number | null;
+  cash_agent_id: number | null;
+  /** The cash agent, or the referral agent on an entry made before cash agents. */
   agent_name: string | null;
+  commission_rate: number;
+  commission_amount: number;
+  vendor_id: number | null;
+  vendor_name: string | null;
   note: string | null;
   lines: { assignment_id: number; code: string; amount: number }[];
   created_at: string;

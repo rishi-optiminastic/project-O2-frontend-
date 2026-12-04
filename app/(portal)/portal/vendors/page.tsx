@@ -191,7 +191,7 @@ function VendorForm({ open, onOpenChange, onSaved }: { open: boolean; onOpenChan
   const step = done ? 3 : created ? 2 : 1;
   const title = done ? `${done.vendor.business_name} onboarded` : created ? `${created.business_name} · project assignments` : "Onboard a vendor";
   const description = done
-    ? "The vendor is saved. Each assignment has its UPS code, printed on the work order and quoted on the vendor's bills."
+    ? "The vendor is saved. Each assignment has its UPS code, printed on the work order and quoted on the vendor's invoices."
     : created
       ? "Step 2 of 2: assign the vendor to project services (each gets a UPS code) and upload its invoice, mapped to those codes."
       : `${canAssign ? "Step 1 of 2: " : ""}Enter the GSTIN to fill the name and address. Everything is required except the COI and MSME number.`;
@@ -209,7 +209,29 @@ function VendorForm({ open, onOpenChange, onSaved }: { open: boolean; onOpenChan
             beforeBankAccounts={
               // The services the vendor provides: projects can assign it only for these.
               <fieldset className="flex flex-col gap-2 sm:col-span-2">
-                <legend className="mb-2 text-xs tracking-eyebrow text-secondary">Services provided</legend>
+                {/* The legend stays the fieldset's first child; the visible heading shares a line with Select all. */}
+                <legend className="sr-only">Services provided</legend>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                  <span aria-hidden className="text-xs tracking-eyebrow text-secondary">Services provided</span>
+                  {catalogue && catalogue.length > 0 && (
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-secondary">
+                      <input
+                        type="checkbox"
+                        checked={serviceIds.length === catalogue.length}
+                        // Part-ticked when some, but not all, services are chosen.
+                        ref={(el) => {
+                          if (el) el.indeterminate = serviceIds.length > 0 && serviceIds.length < catalogue.length;
+                        }}
+                        onChange={(e) => setServiceIds(e.target.checked ? catalogue.map((s) => s.id) : [])}
+                        className="h-4 w-4 accent-foreground"
+                      />
+                      Select all services
+                      <span className="text-xs text-ink-40">
+                        ({serviceIds.length} of {catalogue.length})
+                      </span>
+                    </label>
+                  )}
+                </div>
                 {catalogue && catalogue.length > 0 ? (
                   <div className="flex flex-wrap gap-2">
                     {catalogue.map((s) => {
@@ -231,24 +253,6 @@ function VendorForm({ open, onOpenChange, onSaved }: { open: boolean; onOpenChan
                     })}
                   </div>
                 ) : null}
-                {catalogue && catalogue.length > 0 && (
-                  <label className="mt-1 inline-flex w-fit cursor-pointer items-center gap-2 text-sm text-secondary">
-                    <input
-                      type="checkbox"
-                      checked={serviceIds.length === catalogue.length}
-                      // Part-ticked when some, but not all, services are chosen.
-                      ref={(el) => {
-                        if (el) el.indeterminate = serviceIds.length > 0 && serviceIds.length < catalogue.length;
-                      }}
-                      onChange={(e) => setServiceIds(e.target.checked ? catalogue.map((s) => s.id) : [])}
-                      className="h-4 w-4 accent-foreground"
-                    />
-                    Select all services
-                    <span className="text-xs text-ink-40">
-                      ({serviceIds.length} of {catalogue.length} selected)
-                    </span>
-                  </label>
-                )}
                 {catalogue && catalogue.length > 0 ? null : (
                   <p className="text-xs text-ink-40">{catalogue ? "No services in the catalogue yet." : "Loading services…"}</p>
                 )}
@@ -483,7 +487,7 @@ function AssignmentsStep({ vendor, onDone, onSkip }: { vendor: Vendor; onDone: (
                 value={bill.rate}
                 onChange={(e) => updateBill({ rate: e.target.value })}
                 placeholder={`Vendor's rate (${vendor.commission_rate}%)`}
-                title="Optiminastic's commission on this bill. Left empty, the vendor's percentage (rate)."
+                title="Optiminastic's commission on this invoice. Left empty, the vendor's percentage (rate)."
                 className={inputClass}
               />
             </Field>

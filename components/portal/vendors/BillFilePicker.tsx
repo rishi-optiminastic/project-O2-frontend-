@@ -33,9 +33,9 @@ export function BillFilePicker({
     try {
       const result = await api.upload<BillReading>(`/vendors/${vendorId}/invoices/read`, picked);
       onRead(result);
-      setMessage({ tone: result.notes.length ? "warn" : "info", lines: ["Filled from the bill. Check every field before saving.", ...result.notes] });
+      setMessage({ tone: result.notes.length ? "warn" : "info", lines: ["Filled from the invoice. Check every field before saving.", ...result.notes] });
     } catch (err) {
-      setMessage({ tone: "warn", lines: [err instanceof ApiError ? err.message : "The bill could not be read. Fill the form in yourself."] });
+      setMessage({ tone: "warn", lines: [err instanceof ApiError ? err.message : "The invoice could not be read. Fill the form in yourself."] });
     } finally {
       setReading(false);
     }
@@ -54,7 +54,7 @@ export function BillFilePicker({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">
-            {reading ? "Reading the bill…" : file ? file.name : "Upload the vendor's bill (optional)"}
+            {reading ? "Reading the invoice…" : file ? file.name : "Upload the vendor's invoice (optional)"}
           </span>
           <span className="block text-xs text-ink-40">
             {file ? "Pick another file to read it again." : "PDF or image. The invoice number, date, supplier and UPS code amounts are filled in for you."}
@@ -72,7 +72,7 @@ export function BillFilePicker({
         {file && !reading && (
           <button
             type="button"
-            aria-label="Remove the bill file"
+            aria-label="Remove the invoice file"
             onClick={(e) => {
               e.preventDefault();
               onFile(null);

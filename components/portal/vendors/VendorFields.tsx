@@ -143,7 +143,7 @@ export function VendorFields({ vendor, beforeBankAccounts }: { vendor?: Vendor; 
           required
           // New vendors start at Optiminastic's usual 1.4%; an existing vendor keeps its own rate.
           defaultValue={vendor ? vendor.commission_rate ?? 0 : DEFAULT_COMMISSION_RATE}
-          title="Kept back from what the vendor is paid on each bill; can be changed per bill."
+          title="Kept back from what the vendor is paid on each invoice; can be changed per invoice."
           className={inputClass}
         />
       </Field>

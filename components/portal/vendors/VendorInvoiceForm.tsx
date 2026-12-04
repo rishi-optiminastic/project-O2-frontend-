@@ -7,11 +7,12 @@ import { Select } from "@/components/portal/Select";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
 import { formatINR } from "@/lib/utils";
-import { api, ApiError, type BillReading, type Vendor, type VendorAssignment, TDS_SECTIONS } from "@/lib/api";
+import { api, ApiError, type BillReading, type Vendor, type VendorAssignment, TDS_SECTIONS, vendorTdsRate } from "@/lib/api";
 import { FIELD_RULES, GST_RATE_OPTIONS, NAME_MAX, NUMBER_RULES, TEXT_MAX, indiaToday, pastDateRule } from "@/lib/validation";
 import { GstField } from "@/components/portal/GstField";
 import { interstateFromGstin } from "@/components/portal/invoices/InvoiceLines";
 import { BillFilePicker } from "@/components/portal/vendors/BillFilePicker";
+import { invoiceMismatches } from "@/components/portal/vendors/invoiceMatch";
 
 /**
  * Record a vendor's bill against the vendor's UPS codes (unique project service codes).
@@ -150,12 +151,20 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
   const overTotal = +overruns.reduce((s, o) => s + o.over, 0).toFixed(2);
 
   // Same arithmetic as the server, so the preview matches what gets saved.
-  const tdsRate = TDS_SECTIONS.find((t) => t.key === section)?.rate ?? 0;
+  // An inoperative or invalid PAN raises TDS to 20%, as on the server.
+  const sectionRate = TDS_SECTIONS.find((t) => t.key === section)?.rate ?? 0;
+  const tdsRate = vendorTdsRate(sectionRate, vendor.pan_status);
   const gst = +((amount * Number(gstRate)) / 100).toFixed(2);
   const tds = +((amount * tdsRate) / 100).toFixed(2);
   const net = +(amount + gst - tds).toFixed(2);
   const commission = +((amount * Number(commissionRate || 0)) / 100).toFixed(2);
   const afterCommission = +(net - commission).toFixed(2);
+
+  /** A new (or no) file: what was read from the old one no longer applies. */
+  function pickFile(next: File | null) {
+    setFile(next);
+    setReading(null);
+  }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -163,9 +172,23 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
       setError("Tick at least one service and enter its amount.");
       return;
     }
+    const fd = new FormData(e.currentTarget);
+    // An uploaded invoice must match the form: the business, UPS codes, number and date.
+    const mismatches = reading && file
+      ? invoiceMismatches(reading, vendor, {
+          invoiceNumber: String(fd.get("invoice_number") ?? "").trim(),
+          invoiceDate: String(fd.get("invoice_date") ?? ""),
+          gstin: String(fd.get("gst_number") ?? "").trim(),
+          businessName: String(fd.get("business_name") ?? "").trim(),
+          amounts: new Map(lines.map((l) => [l.assignment.id, l.amount])),
+        })
+      : [];
+    if (mismatches.length) {
+      setError(`This invoice is incorrect: it does not match the uploaded file. ${mismatches.join(" ")} Fix the form, or upload the right file.`);
+      return;
+    }
     setSaving(true);
     setError(null);
-    const fd = new FormData(e.currentTarget);
     try {
       const created = await api.post<{ id: number }>("/vendors/invoices", {
         vendor_id: vendor.id,
@@ -225,7 +248,7 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
       }}
       className="grid grid-cols-1 gap-4 sm:grid-cols-2"
     >
-      <BillFilePicker vendorId={vendor.id} file={file} onFile={setFile} onRead={applyReading} />
+      <BillFilePicker vendorId={vendor.id} file={file} onFile={pickFile} onRead={applyReading} />
 
       {/* Supplier on the bill: the GSTIN is checked with the GST registry and refreshes the name and address.
           Remounted after a bill is read, so the values read become the defaults. */}
@@ -278,7 +301,7 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
       {codes.length > 0 && (
         <fieldset className="flex flex-col gap-3 sm:col-span-2">
           <div className="flex items-center justify-between gap-3">
-            <legend className="text-xs tracking-eyebrow text-secondary">Services (UPS codes) on this bill</legend>
+            <legend className="text-xs tracking-eyebrow text-secondary">Services (UPS codes) on this invoice</legend>
             <label className="flex items-center gap-2 text-xs text-secondary">
               <input
                 type="checkbox"
@@ -347,7 +370,7 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
           <p className="mt-1 font-medium tabular-nums">{formatINR(gst)}</p>
         </div>
         <div>
-          <p className="text-xs text-ink-40">TDS</p>
+          <p className="text-xs text-ink-40">TDS{tdsRate !== sectionRate && ` at ${tdsRate}% (PAN ${vendor.pan_status})`}</p>
           <p className="mt-1 font-medium tabular-nums">{formatINR(tds)}</p>
         </div>
         <div>

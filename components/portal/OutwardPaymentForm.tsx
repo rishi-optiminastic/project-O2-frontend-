@@ -7,20 +7,17 @@ import { Select } from "@/components/portal/Select";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
 import { api, ApiError, type Vendor, type VendorPayable } from "@/lib/api";
-import { formatINR } from "@/lib/utils";
+import { formatDate, formatINR } from "@/lib/utils";
 import { NUMBER_RULES, TEXT_MAX } from "@/lib/validation";
 import { emitPortalEvent, PORTAL_EVENTS } from "@/lib/events";
-
-/** Pay every bill the vendor still owes on. */
-const ALL_BILLS = "all";
 
 /**
  * Record an outward payment to a vendor, for CEO sign-off.
  *
- * Pick a verified vendor and the bill being paid, or all their bills still due. Only
- * verified vendors can be paid, and only against their bills. The amount cannot be more
- * than those bills still owe (after Optiminastic's commission). It is divided equally
- * across every UPS code on them, or paid oldest bill first, as the hint shows.
+ * Pick a verified vendor, then tick the invoices being paid (the same flow as recording a
+ * receipt). Only verified vendors can be paid, and only against their invoices. The amount
+ * cannot be more than those invoices still owe (after Optiminastic's commission). It is
+ * divided equally across every UPS code on them, or paid oldest invoice first, as the hint shows.
  */
 export function OutwardPaymentForm({
   open,
@@ -37,7 +34,7 @@ export function OutwardPaymentForm({
       open={open}
       onOpenChange={onOpenChange}
       title="Outward payment"
-      description="Payment to a verified vendor against its bills. It goes to the CEO for approval and is released once the bank reference (UTR) is entered. A vendor is never paid more than their bills still owe."
+      description="Payment to a verified vendor against its invoices. It goes to the CEO for approval and is released once the bank reference (UTR) is entered. A vendor is never paid more than their invoices still owe."
     >
       {open && <PaymentFields initialVendorId={vendorId} onDone={() => onOpenChange(false)} />}
     </Modal>
@@ -64,7 +61,7 @@ function splitEqually(amount: number, dues: { key: string; due: number }[]): Map
   return new Map([...given].map(([k, p]) => [k, p / 100]));
 }
 
-/** The server's "oldest" split: the oldest bill first (by date, then id), each line in turn. */
+/** The server's "oldest" split: the oldest invoice first (by date, then id), each line in turn. */
 function splitOldestFirst(amount: number, bills: VendorPayable[]): Map<string, number> {
   let remaining = Math.round(amount * 100);
   const given = new Map<string, number>();
@@ -85,7 +82,7 @@ function splitOldestFirst(amount: number, bills: VendorPayable[]): Map<string, n
 type SplitMode = "services" | "oldest";
 const SPLIT_MODES: { key: SplitMode; label: string }[] = [
   { key: "services", label: "Divide equally across all services" },
-  { key: "oldest", label: "Oldest bill first" },
+  { key: "oldest", label: "Oldest invoice first" },
 ];
 
 function PaymentFields({ initialVendorId, onDone }: { initialVendorId?: number; onDone: () => void }) {
@@ -97,7 +94,8 @@ function PaymentFields({ initialVendorId, onDone }: { initialVendorId?: number; 
   const verifiedVendors = (vendors ?? []).filter((v) => v.is_verified);
   const unverifiedCount = (vendors ?? []).length - verifiedVendors.length;
   const { data: payables, loading } = useApi<VendorPayable[]>(isVendor ? `/vendors/${payee}/payables` : null);
-  const [bill, setBill] = useState<string>(ALL_BILLS);
+  // The vendor invoices being paid.
+  const [ticked, setTicked] = useState<number[]>([]);
   const [bank, setBank] = useState<string | undefined>(undefined);
   const [amountInput, setAmountInput] = useState("");
   const [mode, setMode] = useState<SplitMode>("services");
@@ -106,7 +104,8 @@ function PaymentFields({ initialVendorId, onDone }: { initialVendorId?: number; 
 
   const vendor = isVendor ? vendors?.find((v) => String(v.id) === payee) : undefined;
   const due = (payables ?? []).filter((p) => p.due > 0);
-  const selected = bill === ALL_BILLS ? due : due.filter((p) => String(p.invoice_id) === bill);
+  // With a single invoice due, it is ticked without asking.
+  const selected = due.length === 1 ? due : due.filter((p) => ticked.includes(p.invoice_id));
   const totalDue = +selected.reduce((s, p) => s + p.due, 0).toFixed(2);
   // Until an amount is typed, pay everything still due on the chosen bills.
   const amount = amountInput.trim() === "" ? totalDue : Number(amountInput);
@@ -127,9 +126,19 @@ function PaymentFields({ initialVendorId, onDone }: { initialVendorId?: number; 
   }));
   const vendorReady = isVendor && selected.length > 0 && !over && amount > 0;
 
+  function toggle(id: number) {
+    setTicked((all) => (all.includes(id) ? all.filter((t) => t !== id) : [...all, id]));
+    setAmountInput("");
+  }
+
+  function toggleAll(on: boolean) {
+    setTicked(on ? due.map((p) => p.invoice_id) : []);
+    setAmountInput("");
+  }
+
   function choosePayee(value: string) {
     setPayee(value);
-    setBill(ALL_BILLS);
+    setTicked([]);
     setBank(undefined);
     setAmountInput("");
   }
@@ -178,24 +187,7 @@ function PaymentFields({ initialVendorId, onDone }: { initialVendorId?: number; 
           </span>
         )}
       </Field>
-      {isVendor ? (
-        <Field label="Bill (UPS codes)">
-          <Select
-            value={bill}
-            onValueChange={(v) => {
-              setBill(v);
-              setAmountInput("");
-            }}
-            options={[
-              { value: ALL_BILLS, label: due.length ? `All bills still due (${due.length})` : "No bills due" },
-              // Each bill is named by the UPS codes it charges, then its bill number and what is still due.
-              ...due.map((p) => ({ value: String(p.invoice_id), label: `${upsCodes(p)} · Bill ${p.invoice_number} · ${formatINR(p.due)} due` })),
-            ]}
-          />
-        </Field>
-      ) : (
-        <div className="hidden sm:block" aria-hidden />
-      )}
+      <div className="hidden sm:block" aria-hidden />
 
       {chosen && !chosen.is_verified && (
         <p role="alert" className="rounded-2xl border border-warning-line bg-warning-soft p-4 text-sm text-warning sm:col-span-2">
@@ -207,17 +199,22 @@ function PaymentFields({ initialVendorId, onDone }: { initialVendorId?: number; 
         <p className="text-sm text-ink-40 sm:col-span-2">Loading the vendor&apos;s bills…</p>
       ) : due.length === 0 ? (
         <p className="text-xs text-warning sm:col-span-2">
-          ⚠ Nothing is due to {vendor?.business_name ?? "this vendor"}: every bill is paid or already in a payout.
+          ⚠ Nothing is due to {vendor?.business_name ?? "this vendor"}: every invoice is paid or already in a payout.
         </p>
       ) : (
         <>
-          <DueByCode bills={selected} />
-          <SplitChoice mode={mode} onChange={setMode} />
-          <PaymentLimit totalDue={totalDue} split={split} codeOf={codeOf} mode={mode} />
+          <PendingInvoices due={due} selected={selected} onToggle={toggle} onToggleAll={toggleAll} />
+          {selected.length > 0 && (
+            <>
+              <DueByCode bills={selected} />
+              <SplitChoice mode={mode} onChange={setMode} />
+              <PaymentLimit totalDue={totalDue} split={split} codeOf={codeOf} mode={mode} />
+            </>
+          )}
         </>
       ))}
 
-      {isVendor && due.length > 0 && (
+      {isVendor && selected.length > 0 && (
         <>
           <Field label="Amount (₹)">
             <input
@@ -262,13 +259,66 @@ function PaymentFields({ initialVendorId, onDone }: { initialVendorId?: number; 
   );
 }
 
-/** The UPS codes a bill charges, for its label. */
+/** The vendor's invoices still due, each ticked to pay it (the same as recording a receipt). */
+function PendingInvoices({
+  due,
+  selected,
+  onToggle,
+  onToggleAll,
+}: {
+  due: VendorPayable[];
+  selected: VendorPayable[];
+  onToggle: (id: number) => void;
+  onToggleAll: (on: boolean) => void;
+}) {
+  const single = due.length === 1;
+  const picked = new Set(selected.map((p) => p.invoice_id));
+  return (
+    <fieldset className="flex flex-col gap-2 sm:col-span-2">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <legend className="text-xs tracking-eyebrow text-secondary">Invoices this payment pays (tick one or more)</legend>
+        {!single && (
+          <label className="flex items-center gap-2 text-xs text-secondary">
+            <input
+              type="checkbox"
+              checked={picked.size === due.length}
+              onChange={(e) => onToggleAll(e.target.checked)}
+              className="h-4 w-4 accent-foreground"
+            />
+            Select all
+          </label>
+        )}
+      </div>
+      <div className="flex flex-col divide-y divide-line/60 rounded-2xl border border-line">
+        {due.map((p) => (
+          <label key={p.invoice_id} className="flex cursor-pointer items-center gap-3 px-4 py-3 text-sm hover:bg-mist/50">
+            <input
+              type="checkbox"
+              checked={picked.has(p.invoice_id)}
+              disabled={single}
+              onChange={() => onToggle(p.invoice_id)}
+              className="h-4 w-4 accent-foreground"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">Invoice {p.invoice_number}</span>
+              <span className="block truncate font-mono text-xs text-ink-40">{upsCodes(p)}</span>
+            </span>
+            <span className="hidden text-xs text-ink-40 sm:inline">{formatDate(p.invoice_date)}</span>
+            <span className="tabular-nums text-secondary">{formatINR(p.due)} due</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** The UPS codes an invoice charges, for its label. */
 function upsCodes(bill: VendorPayable): string {
   const codes = [...new Set(bill.lines.map((l) => l.code).filter(Boolean))];
   return codes.length ? codes.join(", ") : "No UPS code";
 }
 
-/** What is still due on each UPS code of the chosen bills. */
+/** What is still due on each UPS code of the chosen invoices. */
 function DueByCode({ bills }: { bills: VendorPayable[] }) {
   const rows = bills.flatMap((b) => b.lines.filter((l) => l.due > 0).map((l) => ({ key: `${b.invoice_id}:${l.line_id}`, code: l.code, bill: b.invoice_number, due: l.due })));
   if (rows.length === 0) return null;
@@ -276,7 +326,7 @@ function DueByCode({ bills }: { bills: VendorPayable[] }) {
     <div className="overflow-hidden rounded-lg border border-line sm:col-span-2">
       <div className="grid grid-cols-[1fr_auto_auto] gap-x-4 border-b border-line bg-ink-06 px-4 py-2 text-xs tracking-eyebrow text-secondary">
         <span>UPS code</span>
-        <span>Bill</span>
+        <span>Invoice</span>
         <span className="text-right">Due</span>
       </div>
       <div className="max-h-48 overflow-y-auto" data-lenis-prevent>
@@ -292,7 +342,7 @@ function DueByCode({ bills }: { bills: VendorPayable[] }) {
   );
 }
 
-/** Divide the payment equally across the UPS codes, or settle the oldest bill first. */
+/** Divide the payment equally across the UPS codes, or settle the oldest invoice first. */
 function SplitChoice({ mode, onChange }: { mode: SplitMode; onChange: (mode: SplitMode) => void }) {
   return (
     <div role="radiogroup" aria-label="How to split this payment" className="flex flex-wrap gap-2 sm:col-span-2">
@@ -315,7 +365,7 @@ function SplitChoice({ mode, onChange }: { mode: SplitMode; onChange: (mode: Spl
   );
 }
 
-/** How much can still be paid on the chosen bills, and how the amount splits across their UPS codes. */
+/** How much can still be paid on the chosen invoices, and how the amount splits across their UPS codes. */
 function PaymentLimit({
   totalDue,
   split,
@@ -329,10 +379,10 @@ function PaymentLimit({
 }) {
   return (
     <div className="rounded-xl bg-mist/60 px-3 py-2 text-xs text-secondary sm:col-span-2">
-      <p>At most {formatINR(totalDue)} left to pay on these bills (after commission).</p>
+      <p>At most {formatINR(totalDue)} left to pay on these invoices (after commission).</p>
       {split.size > 0 && (
         <p className="mt-1">
-          {mode === "services" ? "Divided equally across" : "Paid oldest bill first over"} {split.size} UPS code{split.size === 1 ? "" : "s"}:{" "}
+          {mode === "services" ? "Divided equally across" : "Paid oldest invoice first over"} {split.size} UPS code{split.size === 1 ? "" : "s"}:{" "}
           {[...split].map(([key, value], i) => (
             <span key={key}>
               {i > 0 && ", "}

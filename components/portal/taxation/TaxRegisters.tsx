@@ -75,10 +75,10 @@ export function SalesGstTab({ month }: { month: string }) {
 export function PurchaseGstTab({ month }: { month: string }) {
   const { data, loading } = useApi<PurchaseGstRow[]>(withMonth("/taxation/gst/purchases", month));
   if (!data?.length) {
-    return <Empty message={loading ? "Loading…" : "No vendor bills recorded in this month."} />;
+    return <Empty message={loading ? "Loading…" : "No vendor invoices recorded in this month."} />;
   }
   return (
-    <Table head={["Bill", "Vendor", "Taxable", "CGST", "SGST", "IGST", "GST", "Input credit"]}>
+    <Table head={["Invoice", "Vendor", "Taxable", "CGST", "SGST", "IGST", "GST", "Input credit"]}>
       {data.map((r) => (
         <Row key={r.vendor_invoice_id}>
           <Cell className="font-medium">
@@ -173,11 +173,11 @@ export function VendorTdsTab({ month, onChanged }: { month: string; onChanged: (
   const { data, loading, refetch } = useApi<VendorTdsRow[]>(withMonth("/taxation/tds/vendors", month));
   const [editing, setEditing] = useState<VendorTdsRow | null>(null);
   if (!data?.length) {
-    return <Empty message={loading ? "Loading…" : "No TDS deducted from vendor bills in this month."} />;
+    return <Empty message={loading ? "Loading…" : "No TDS deducted from vendor invoices in this month."} />;
   }
   return (
     <>
-      <Table head={["Bill", "Vendor", "Section", "TDS", "Due by", "Deposited", ""]}>
+      <Table head={["Invoice", "Vendor", "Section", "TDS", "Due by", "Deposited", ""]}>
         {data.map((r) => (
           <Row key={r.vendor_invoice_id}>
             <Cell className="font-medium">

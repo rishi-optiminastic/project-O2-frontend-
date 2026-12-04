@@ -77,7 +77,7 @@ export function VendorJobsDialog({
       onOpenChange={onOpenChange}
       size="wide"
       title={`Jobs · ${vendor.business_name}`}
-      description="Each job is one service on one project, under its own UPS code. Bills from this vendor are mapped to these codes."
+      description="Each job is one service on one project, under its own UPS code. Invoices from this vendor are mapped to these codes."
     >
       <div className="flex flex-col gap-5">
         {jobs.length > 0 ? (
