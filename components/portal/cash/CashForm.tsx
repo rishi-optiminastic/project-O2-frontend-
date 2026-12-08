@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
 import { formatINR } from "@/lib/utils";
 import { NUMBER_RULES, TEXT_MAX, indiaToday } from "@/lib/validation";
-import { api, ApiError, type CashAgent, type UpsCode } from "@/lib/api";
+import { api, ApiError, type CashAgent, type CashEntry, type UpsCode } from "@/lib/api";
 
 type Direction = "IN" | "OUT";
 
@@ -41,21 +41,24 @@ export function CashForm({
   open,
   onOpenChange,
   onSaved,
+  replaces,
 }: {
   direction: Direction;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onSaved: () => void;
+  /** A voided entry this one replaces: the form starts filled from it. Mount with a key per entry. */
+  replaces?: CashEntry;
 }) {
   const isIn = direction === "IN";
   const { data: codes } = useApi<UpsCode[]>(open ? "/cash/codes" : null);
   const { data: agents } = useApi<CashAgent[]>(open ? "/cash/agents" : null);
   const [date, setDate] = useState(indiaToday());
-  const [amount, setAmount] = useState("");
-  const [agentId, setAgentId] = useState("");
-  const [vendorId, setVendorId] = useState("");
-  const [chosen, setChosen] = useState<number[]>([]);
-  const [note, setNote] = useState("");
+  const [amount, setAmount] = useState(replaces ? String(replaces.amount) : "");
+  const [agentId, setAgentId] = useState(replaces?.cash_agent_id != null ? String(replaces.cash_agent_id) : "");
+  const [vendorId, setVendorId] = useState(replaces?.vendor_id != null ? String(replaces.vendor_id) : "");
+  const [chosen, setChosen] = useState<number[]>(replaces ? replaces.lines.map((l) => l.assignment_id) : []);
+  const [note, setNote] = useState(replaces?.note ?? "");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -109,6 +112,7 @@ export function CashForm({
         cash_agent_id: Number(agentId),
         vendor_id: isIn ? Number(vendorId) : null,
         note: note.trim() || null,
+        replaces_entry_id: replaces?.id ?? null,
       });
       onSaved();
       onOpenChange(false);
@@ -127,9 +131,11 @@ export function CashForm({
         onOpenChange(v);
         if (!v) reset();
       }}
-      title={isIn ? "Record cash receipt" : "Record cash outward"}
+      title={replaces ? `Replace entry #${replaces.id}` : isIn ? "Record cash receipt" : "Record cash outward"}
       description={
-        isIn
+        replaces
+          ? "The earlier entry is voided. Check the details and record the corrected one."
+          : isIn
           ? "Cash received from a vendor through a cash agent, against that vendor's UPS codes."
           : "Cash paid out through a cash agent, against one or more UPS codes."
       }

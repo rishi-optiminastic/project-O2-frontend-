@@ -1,12 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Trash2, Wallet } from "lucide-react";
+import { Plus, Wallet } from "lucide-react";
 import { PortalShell } from "@/components/portal/PortalShell";
 import { PageHeading, MetricCard, Table, Row, Cell, Empty } from "@/components/portal/ui";
 import { Tabs, type TabItem } from "@/components/portal/Tabs";
 import { CashAgents } from "@/components/portal/cash/CashAgents";
 import { CashForm } from "@/components/portal/cash/CashForm";
+import { CorrectReceiptDialog } from "@/components/portal/cash/CorrectReceiptDialog";
+import { OlderReceiptsPanel, receiptsToCorrect } from "@/components/portal/cash/OlderReceiptsPanel";
+import { VoidedEntries } from "@/components/portal/cash/VoidedEntries";
+import { VoidEntryDialog } from "@/components/portal/cash/VoidEntryDialog";
 import { MonthFilter } from "@/components/portal/MonthFilter";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
@@ -14,7 +18,8 @@ import { useAuth } from "@/lib/auth";
 import { useMonth, withMonth } from "@/lib/month";
 import { formatDate, formatINR } from "@/lib/utils";
 import { taxSplit } from "@/lib/invoice";
-import { api, ApiError, type CashEntry, type CashMonth } from "@/lib/api";
+import { cashEntriesPath, formatDecimal, type CashEntry, type CashMonth, type UpsCode } from "@/lib/api";
+import { CASH_RECORD_ROLES, HISTORY_ROLES } from "@/lib/rbac";
 
 type View = "overview" | "IN" | "OUT" | "agents";
 
@@ -52,6 +57,9 @@ export default function CashPage() {
 const monthLabel = (m: string) =>
   new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 
+/** Cash left after what went out and what was handed to agents. */
+const netCash = (m: CashMonth) => m.cash_received - m.cash_paid - m.handed_to_agents;
+
 /** Overview: total invoice value (taxable + GST) and cash received / paid, month by month. */
 function CashOverview() {
   const { data, loading } = useApi<CashMonth[]>("/cash/overview?months=12");
@@ -62,7 +70,7 @@ function CashOverview() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
           label="Total invoice value"
           tone="info"
@@ -71,12 +79,13 @@ function CashOverview() {
         />
         <MetricCard label="Cash received" tone="success" value={dash(now?.cash_received ?? 0)} sub={`This month · ${formatINR(sum("cash_received"))} in 12 months`} />
         <MetricCard label="Cash paid out" tone="warning" value={dash(now?.cash_paid ?? 0)} sub={`This month · ${formatINR(sum("cash_paid"))} in 12 months`} />
+        <MetricCard label="Handed to agents" tone="info" value={dash(now?.handed_to_agents ?? 0)} sub={`This month · ${formatINR(sum("handed_to_agents"))} in 12 months`} />
       </div>
 
       {loading && !data ? (
         <Empty message="Loading the overview…" />
       ) : (
-        <Table head={["Month", "Invoices", "Total invoice value", "Taxable", "GST", "Cash received", "Cash paid out", "Net cash"]}>
+        <Table head={["Month", "Invoices", "Total invoice value", "Taxable", "GST", "Cash received", "Cash paid out", "Handed to agents", "Net cash"]}>
           {[...rows].reverse().map((r) => (
             <Row key={r.month}>
               <Cell className="font-medium">{monthLabel(r.month)}</Cell>
@@ -86,9 +95,8 @@ function CashOverview() {
               <Cell className="tabular-nums text-ink-40">{formatINR(r.invoice_gst)}</Cell>
               <Cell className="tabular-nums">{formatINR(r.cash_received)}</Cell>
               <Cell className="tabular-nums">{formatINR(r.cash_paid)}</Cell>
-              <Cell className={`tabular-nums font-medium ${r.cash_received - r.cash_paid < 0 ? "text-danger" : ""}`}>
-                {formatINR(r.cash_received - r.cash_paid)}
-              </Cell>
+              <Cell className="tabular-nums">{formatINR(r.handed_to_agents)}</Cell>
+              <Cell className={`tabular-nums font-medium ${netCash(r) < 0 ? "text-danger" : ""}`}>{formatINR(netCash(r))}</Cell>
             </Row>
           ))}
           <Row>
@@ -99,7 +107,8 @@ function CashOverview() {
             <Cell className="tabular-nums text-ink-40">{formatINR(sum("invoice_gst"))}</Cell>
             <Cell className="tabular-nums font-medium">{formatINR(sum("cash_received"))}</Cell>
             <Cell className="tabular-nums font-medium">{formatINR(sum("cash_paid"))}</Cell>
-            <Cell className="tabular-nums font-medium">{formatINR(sum("cash_received") - sum("cash_paid"))}</Cell>
+            <Cell className="tabular-nums font-medium">{formatINR(sum("handed_to_agents"))}</Cell>
+            <Cell className="tabular-nums font-medium">{formatINR(sum("cash_received") - sum("cash_paid") - sum("handed_to_agents"))}</Cell>
           </Row>
         </Table>
       )}
@@ -110,23 +119,29 @@ function CashOverview() {
 /** Cash receipt or Cash outward: the month's entries and a form to record one. */
 function CashEntries({ direction }: { direction: "IN" | "OUT" }) {
   const { hasRole } = useAuth();
-  const canRecord = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER", "FINANCE_EXECUTIVE");
-  const canDelete = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
+  const canRecord = hasRole(...CASH_RECORD_ROLES);
+  const canVoid = hasRole(...HISTORY_ROLES);
   const [month] = useMonth();
-  const { data, loading, refetch } = useApi<CashEntry[]>(withMonth(`/cash?direction=${direction}`, month));
-  const [open, setOpen] = useState(false);
+  const { data, loading, refetch } = useApi<CashEntry[]>(withMonth(cashEntriesPath({ direction }), month));
+  const { data: voided, refetch: refetchVoided } = useApi<CashEntry[]>(cashEntriesPath({ direction, voided: true }));
   const isIn = direction === "IN";
+  // Older receipts to correct are found across all months, not just the one on screen.
+  const { data: codes, refetch: refetchCodes } = useApi<UpsCode[]>(isIn ? "/cash/codes" : null);
+  const { data: allReceipts, refetch: refetchAll } = useApi<CashEntry[]>(isIn ? cashEntriesPath({ direction }) : null);
+  const [open, setOpen] = useState(false);
+  const [voiding, setVoiding] = useState<{ entry: CashEntry; replace: boolean }>();
+  const [replacing, setReplacing] = useState<CashEntry>();
+  const [correcting, setCorrecting] = useState<CashEntry>();
   const rows = data ?? [];
   const total = rows.reduce((s, e) => s + e.amount, 0);
+  const toCorrect = receiptsToCorrect(allReceipts ?? [], codes ?? []);
+  const correctable = new Set(toCorrect.map((e) => e.id));
 
-  async function remove(entry: CashEntry) {
-    if (!window.confirm(`Delete this cash entry of ${formatINR(entry.amount)}?`)) return;
-    try {
-      await api.del(`/cash/${entry.id}`);
-      refetch();
-    } catch (err) {
-      window.alert(err instanceof ApiError ? err.message : "Could not delete the entry");
-    }
+  function reload() {
+    refetch();
+    refetchVoided();
+    refetchCodes();
+    refetchAll();
   }
 
   const recordButton = canRecord && (
@@ -157,7 +172,7 @@ function CashEntries({ direction }: { direction: "IN" | "OUT" }) {
       {loading && !data ? (
         <Empty message="Loading cash entries…" />
       ) : rows.length > 0 ? (
-        <Table head={["Date", "Cash agent", ...(isIn ? ["Vendor"] : []), "UPS codes", "Amount", "Commission", "Note", ...(canDelete ? [""] : [])]}>
+        <Table head={["Date", "Cash agent", ...(isIn ? ["Vendor"] : []), "UPS codes", "Amount", ...(isIn ? ["Gross"] : []), "Commission", "Note", ...(canVoid ? [""] : [])]}>
           {rows.map((e) => (
             <Row key={e.id}>
               <Cell className="text-ink-40">{formatDate(e.entry_date)}</Cell>
@@ -170,23 +185,30 @@ function CashEntries({ direction }: { direction: "IN" | "OUT" }) {
                       <span className="font-mono">{l.code}</span> <span className="text-ink-40">{formatINR(l.amount)}</span>
                     </span>
                   ))}
+                  {e.replaces_entry_id && <span className="text-xs text-ink-40">Replaces #{e.replaces_entry_id}</span>}
                 </div>
               </Cell>
               <Cell className="tabular-nums font-medium">{formatINR(e.amount)}</Cell>
+              {isIn && <Cell className="tabular-nums text-secondary">{e.gross_amount === null ? "-" : formatDecimal(String(e.gross_amount))}</Cell>}
               <Cell className="tabular-nums text-secondary">
                 {e.commission_amount > 0 ? `${formatINR(e.commission_amount)} (${e.commission_rate}%)` : "-"}
               </Cell>
               <Cell className="max-w-[220px] truncate text-secondary">{e.note || "-"}</Cell>
-              {canDelete && (
+              {canVoid && (
                 <Cell>
-                  <button
-                    type="button"
-                    onClick={() => remove(e)}
-                    aria-label="Delete entry"
-                    className="rounded-md p-1.5 text-ink-40 transition-colors hover:bg-danger-soft hover:text-danger"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex gap-2">
+                    {correctable.has(e.id) && (
+                      <Button size="sm" variant="secondary" magnetic={false} onClick={() => setCorrecting(e)}>
+                        Correct
+                      </Button>
+                    )}
+                    <Button size="sm" variant="secondary" magnetic={false} onClick={() => setVoiding({ entry: e, replace: false })}>
+                      Void
+                    </Button>
+                    <Button size="sm" variant="secondary" magnetic={false} onClick={() => setVoiding({ entry: e, replace: true })}>
+                      Void and replace
+                    </Button>
+                  </div>
                 </Cell>
               )}
             </Row>
@@ -200,7 +222,42 @@ function CashEntries({ direction }: { direction: "IN" | "OUT" }) {
         />
       )}
 
-      <CashForm direction={direction} open={open} onOpenChange={setOpen} onSaved={refetch} />
+      {isIn && <OlderReceiptsPanel codes={codes ?? []} receipts={toCorrect} canCorrect={canVoid} onCorrect={setCorrecting} />}
+      <VoidedEntries rows={voided ?? []} />
+
+      <CashForm key="new" direction={direction} open={open} onOpenChange={setOpen} onSaved={reload} />
+      {replacing && (
+        <CashForm
+          key={replacing.id}
+          direction={direction}
+          open
+          replaces={replacing}
+          onOpenChange={(v) => !v && setReplacing(undefined)}
+          onSaved={reload}
+        />
+      )}
+      {voiding && (
+        <VoidEntryDialog
+          entry={voiding.entry}
+          replace={voiding.replace}
+          onClose={() => setVoiding(undefined)}
+          onDone={(voidedEntry) => {
+            setVoiding(undefined);
+            reload();
+            if (voiding.replace) setReplacing(voidedEntry);
+          }}
+        />
+      )}
+      {correcting && (
+        <CorrectReceiptDialog
+          entry={correcting}
+          onClose={() => setCorrecting(undefined)}
+          onDone={() => {
+            setCorrecting(undefined);
+            reload();
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -1378,14 +1378,16 @@ export const voidCashEntry = (entryId: number, reason: string) => api.post<CashE
 /** Gross and fee are sent as decimal strings so six-decimal values are never rounded by a float. */
 export const correctCashReceipt = (entryId: number, gross: string, fee: string, reason: string) =>
   api.post<CashEntry>(`/cash/${entryId}/correct`, { gross_amount: gross, commission_amount: fee, reason });
-export const listCashEntries = (params: { direction?: "IN" | "OUT"; voided?: boolean; month?: string } = {}) => {
+export function cashEntriesPath(params: { direction?: "IN" | "OUT"; voided?: boolean; month?: string } = {}): string {
   const query = new URLSearchParams();
   if (params.direction) query.set("direction", params.direction);
   if (params.voided) query.set("voided", "true");
   if (params.month) query.set("month", params.month);
   const qs = query.toString();
-  return api.get<CashEntry[]>(`/cash${qs ? `?${qs}` : ""}`);
-};
+  return `/cash${qs ? `?${qs}` : ""}`;
+}
+export const listCashEntries = (params: { direction?: "IN" | "OUT"; voided?: boolean; month?: string } = {}) =>
+  api.get<CashEntry[]>(cashEntriesPath(params));
 
 export const getAgentEvents = (invoiceId: number) => api.get<AgentEvent[]>(`/invoices/${invoiceId}/agent-events`);
 export const confirmAgentRate = (invoiceId: number, rate: number, reason: string) =>
