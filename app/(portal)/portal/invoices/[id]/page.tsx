@@ -26,6 +26,8 @@ import { documentKind, monthStartISO } from "@/lib/invoice";
 import { NUMBER_RULES, indiaToday } from "@/lib/validation";
 import { InvoiceWorkflowPanel } from "@/components/portal/invoices/InvoiceWorkflowPanel";
 import { InvoiceTimeline } from "@/components/portal/invoices/InvoiceTimeline";
+import { AgentCommissionPanel } from "@/components/portal/invoices/AgentCommissionPanel";
+import { AGENT_CHANGE_ROLES, HISTORY_ROLES } from "@/lib/rbac";
 import { RecordReceiptModal, canRecordReceipt } from "@/components/portal/invoices/RecordReceipt";
 import { PORTAL_EVENTS, usePortalEvent } from "@/lib/events";
 import { formatINR, formatDate, cn } from "@/lib/utils";
@@ -404,6 +406,21 @@ export default function InvoiceDetailPage() {
 
               <PaymentStepper invoice={invoice} />
             </motion.div>
+            )}
+
+            {invoice.is_issued && (
+              <motion.div variants={fadeUp}>
+                <AgentCommissionPanel
+                  invoiceId={invoice.id}
+                  agentId={invoice.agent_id}
+                  agentName={agent ? agentLabel(agent) : `Agent #${invoice.agent_id}`}
+                  rate={invoice.agent_commission_rate}
+                  commission={invoice.agent_commission_amount}
+                  canConfirm={hasRole(...HISTORY_ROLES)}
+                  canChange={hasRole(...AGENT_CHANGE_ROLES)}
+                  onChanged={refetch}
+                />
+              </motion.div>
             )}
 
             <motion.div variants={fadeUp}>

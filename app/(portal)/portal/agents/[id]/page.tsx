@@ -25,6 +25,8 @@ import { fadeUp, stagger } from "@/lib/motion";
 import { formatINR, formatDate } from "@/lib/utils";
 import { api, ApiError, type Agent, type Client, type Invoice } from "@/lib/api";
 import { documentDate, invoiceTotals, taxSplit } from "@/lib/invoice";
+import { AgentRateBatchPanel } from "@/components/portal/agents/AgentRateBatchPanel";
+import { HISTORY_ROLES } from "@/lib/rbac";
 import { MonthFilter } from "@/components/portal/MonthFilter";
 import { useMonth, withMonth } from "@/lib/month";
 import { FIELD_RULES, NAME_MAX, NUMBER_RULES, TEXT_MAX } from "@/lib/validation";
@@ -128,6 +130,12 @@ export default function AgentDetailPage() {
             </div>
           </Panel>
         </motion.div>
+
+        {agent && !agent.is_house && hasRole(...HISTORY_ROLES) && (
+          <motion.div variants={fadeUp}>
+            <AgentRateBatchPanel agentId={agent.id} />
+          </motion.div>
+        )}
 
         {/* Referred clients */}
         <motion.div variants={fadeUp} className="flex flex-col gap-4">
