@@ -33,6 +33,8 @@ import { PORTAL_EVENTS, usePortalEvent } from "@/lib/events";
 import { useMonth, withMonth } from "@/lib/month";
 import { BillPaidOn } from "@/components/portal/vendors/BillPaidOn";
 import { VendorPan } from "@/components/portal/vendors/VendorPan";
+import { CashSettlementRates } from "@/components/portal/vendors/CashSettlementRates";
+import { HISTORY_ROLES } from "@/lib/rbac";
 
 export default function VendorDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -252,6 +254,20 @@ export default function VendorDetailPage() {
             </div>
           </Panel>
         </motion.div>
+
+        {/* The vendor's place in the cash settlement flow */}
+        {vendor && (
+          <motion.div variants={fadeUp}>
+            <CashSettlementRates
+              key={`${vendor.id}-${vendor.bill_share_rate}-${vendor.cash_return_fee_rate}`}
+              vendor={vendor}
+              canEdit={hasRole(...HISTORY_ROLES)}
+              onSave={async (rates) => {
+                setVendor(await api.patch<Vendor>(`/vendors/${vendor.id}`, rates));
+              }}
+            />
+          </motion.div>
+        )}
           </>
         )}
 

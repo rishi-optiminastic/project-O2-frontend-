@@ -38,3 +38,16 @@ export function canAccessPath(role: Role, pathname: string): boolean {
   );
   return rule ? rule.roles.includes(role) : true;
 }
+
+/**
+ * Cash settlement roles. Keep in sync with `app/core/rbac.py`.
+ * Finance Executive may record cash and handovers, never void or correct them.
+ */
+export const CASH_RECORD_ROLES: Role[] = ["ADMIN_CEO", "CFO", "FINANCE_MANAGER", "FINANCE_EXECUTIVE"];
+/** Void, correct, confirm a historical agent rate, verify a handover slip. */
+export const HISTORY_ROLES: Role[] = ["ADMIN_CEO", "CFO", "FINANCE_MANAGER"];
+export const RECONCILE_ROLES: Role[] = ["CFO", "FINANCE_MANAGER"];
+export const FINALIZE_ROLES: Role[] = ["ADMIN_CEO", "CFO"];
+export const REOPEN_ROLES: Role[] = ["ADMIN_CEO"];
+/** Change the agent on an issued invoice. */
+export const AGENT_CHANGE_ROLES: Role[] = ["ADMIN_CEO"];

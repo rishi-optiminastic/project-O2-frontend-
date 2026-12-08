@@ -78,6 +78,8 @@ export const api = {
   put: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "PUT", body: body ? JSON.stringify(body) : undefined }),
   del: <T>(path: string) => request<T>(path, { method: "DELETE" }),
+  /** POST multipart form data (files and fields under names of the caller's choosing). */
+  postForm: <T>(path: string, form: FormData) => request<T>(path, { method: "POST", body: form }),
 
   /** Download a file the API generates (e.g. a PDF) and save it under `filename`. */
   async download(path: string, filename: string) {
@@ -445,6 +447,10 @@ export interface Invoice {
   locked_at?: string | null;
   supporting_document?: string | null;
   internal_remarks?: string | null;
+  /** Captured when the tax invoice is issued; null on a proforma and on invoices issued before capture existed. */
+  agent_commission_rate: number | null;
+  agent_commission_amount: number | null;
+  agent_rate_captured: boolean;
   created_by_id: number | null;
   client_approved_at: string | null;
   client_approval_method: "link" | "manual" | null;
@@ -572,6 +578,10 @@ export interface Vendor {
   default_tds_section: string | null;
   /** Optiminastic's commission (%), kept back from what the vendor is paid; prefilled on each bill. */
   commission_rate: number;
+  /** Cash settlement flow: both rates are set together, or both are null (not in the flow). */
+  bill_share_rate: number | null;
+  cash_return_fee_rate: number | null;
+  in_cash_settlement: boolean;
   /** Catalogue services the vendor provides; a vendor is assigned to projects only for these. */
   services: VendorService[];
   created_at: string;
@@ -1171,6 +1181,8 @@ export interface UpsCode {
   agreed_cost: number;
   cash_received: number;
   cash_paid: number;
+  /** True while an older receipt from a vendor in the flow has no gross amount recorded. */
+  needs_reconciliation: boolean;
 }
 
 /** Someone who carries cash. The built-in Group Co agent earns no commission. */
@@ -1199,6 +1211,15 @@ export interface CashEntry {
   note: string | null;
   lines: { assignment_id: number; code: string; amount: number }[];
   created_at: string;
+  /** Receipts from vendors in the flow: what the vendor handed over (received + fee). Null on older receipts. */
+  gross_amount: number | null;
+  voided_at: string | null;
+  voided_by_name: string | null;
+  void_reason: string | null;
+  /** Set on a replacement: the voided entry it replaces. */
+  replaces_entry_id: number | null;
+  /** Set on a voided entry that has been replaced. */
+  replaced_by_entry_id: number | null;
 }
 
 /** One month of the Cash overview. */
@@ -1210,6 +1231,8 @@ export interface CashMonth {
   invoice_count: number;
   cash_received: number;
   cash_paid: number;
+  /** Cash handed to agents (non-voided handovers). */
+  handed_to_agents: number;
 }
 
 /** Ask O2's Google connection for the signed-in user (Gmail, Sheets, Drive). Tokens never reach the page. */
@@ -1220,3 +1243,172 @@ export interface AssistantGoogleStatus {
   /** Must be listed in the Google Cloud OAuth client; shown to the CEO while Google is not set up. */
   redirect_uri: string;
 }
+
+/* ----------------------- Cash settlement ----------------------- */
+
+export type StepStatus = "matched" | "short" | "over" | "not_yet" | "needs_reconciliation";
+
+export interface SettlementStep {
+  key: string;
+  label: string;
+  party: string | null;
+  /** Decimal strings, exact. Format with formatDecimal for display. */
+  expected: string | null;
+  actual: string | null;
+  difference: string | null;
+  status: StepStatus;
+  detail: Record<string, string>;
+}
+
+export type BillAllocationSource = "bill_line_allocation" | "single_project_bill" | "needs_reconciliation";
+
+export interface BillAllocation {
+  bill_id: number;
+  number: string | null;
+  source: BillAllocationSource;
+  taxable: string | null;
+  gst: string | null;
+  tds: string | null;
+  problem: string | null;
+}
+
+export interface SettlementBody {
+  steps: SettlementStep[];
+  reconciliation: Record<string, string>;
+  blockers: string[];
+  /** Never blocking: allocation problems on projects without a participating vendor. */
+  information: string[];
+  bill_allocations: BillAllocation[];
+}
+
+export interface SettlementView {
+  project_id: number;
+  status: "Draft" | "Reconciled" | "Finalized";
+  cleared: boolean;
+  current_version: number | null;
+  settlement: SettlementBody;
+  changed_since_finalized: string[];
+}
+
+export interface SnapshotSummary { version: number; finalized_by_name: string | null; finalized_at: string; content_hash: string }
+export interface SettlementEventOut { from_status: string; to_status: string; reason: string | null; user_name: string | null; created_at: string; snapshot_version: number | null }
+export interface SettlementVersions { snapshots: SnapshotSummary[]; events: SettlementEventOut[] }
+
+/** One snapshot with the result of re-hashing its stored content. */
+export interface SettlementVersionView extends SnapshotSummary {
+  hash_valid: boolean;
+  settlement: SettlementBody;
+}
+
+export type HandoverState = "handed_over" | "slip_uploaded" | "slip_verified" | "voided";
+export interface Handover {
+  id: number; agent_id: number; agent_name: string; amount: number; handover_date: string; received_by: string;
+  created_by_id: number | null;
+  created_by_name: string | null; slip_name: string | null; slip_uploaded_at: string | null;
+  slip_uploaded_by_id: number | null; slip_uploaded_by_name: string | null;
+  slip_verified_at: string | null; slip_verified_by_name: string | null; voided_at: string | null; voided_by_name: string | null;
+  void_reason: string | null; state: HandoverState;
+}
+
+export interface HandoverCreate { agent_id: number; amount: number; handover_date: string; received_by: string }
+
+export interface AgentEvent {
+  id: number; kind: "captured_at_issue" | "historical_rate_confirmed" | "ceo_agent_change";
+  old_agent_id: number | null; old_agent_name: string | null; new_agent_id: number | null; new_agent_name: string | null;
+  old_rate: number | null; new_rate: number | null; old_amount: number | null; new_amount: number | null;
+  reason: string | null; user_name: string | null; created_at: string;
+}
+
+export interface AgentRateBatchRow {
+  invoice_id: number; number: string | null; agent_id: number | null; agent_name: string | null;
+  taxable: number; commission: number; ok: boolean; problem: string | null;
+}
+export interface AgentRateBatchResult { batch_id: string; invoice_ids: number[] }
+
+export interface CaGateStatus { enabled: boolean; since: string | null; by_name: string | null }
+export interface CaGateEvent {
+  id: number; action: "enabled" | "disabled"; document_name: string | null; document_sha256: string | null;
+  note: string | null; reason: string | null; user_name: string | null; created_at: string;
+}
+
+/** Exact decimal string to Indian rupee display, 2 decimals, half up, without float maths. */
+export function formatDecimal(value: string | null): string {
+  if (value === null) return "-";
+  const negative = value.startsWith("-");
+  const [whole, frac = ""] = (negative ? value.slice(1) : value).split(".");
+  const padded = (frac + "000").slice(0, 3);
+  let paise = BigInt(whole + padded.slice(0, 2));
+  if (Number(padded[2]) >= 5) paise += BigInt(1);
+  const rupees = (paise / BigInt(100)).toString();
+  const cents = (paise % BigInt(100)).toString().padStart(2, "0");
+  const grouped = rupees.length > 3
+    ? rupees.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ",") + "," + rupees.slice(-3)
+    : rupees;
+  return `${negative ? "-" : ""}\u20B9${grouped}.${cents}`;
+}
+
+const settlementPath = (projectId: number) => `/projects/${projectId}/settlement`;
+const handoversPath = (projectId: number) => `/projects/${projectId}/handovers`;
+
+export const getSettlement = (projectId: number) => api.get<SettlementView>(settlementPath(projectId));
+export const getSettlementVersions = (projectId: number) => api.get<SettlementVersions>(`${settlementPath(projectId)}/versions`);
+export const getSettlementVersion = (projectId: number, version: number) =>
+  api.get<SettlementVersionView>(`${settlementPath(projectId)}/versions/${version}`);
+/** `notes` maps a short or over step's key to the note the reconciler wrote for it. */
+export const reconcileSettlement = (projectId: number, notes: Record<string, string>) =>
+  api.post<SettlementView>(`${settlementPath(projectId)}/reconcile`, { notes });
+export const unreconcileSettlement = (projectId: number, reason: string) =>
+  api.post<SettlementView>(`${settlementPath(projectId)}/unreconcile`, { reason });
+export const finalizeSettlement = (projectId: number) => api.post<SettlementView>(`${settlementPath(projectId)}/finalize`);
+export const reopenSettlement = (projectId: number, reason: string) =>
+  api.post<SettlementView>(`${settlementPath(projectId)}/reopen`, { reason });
+
+export const listHandovers = (projectId: number) => api.get<Handover[]>(handoversPath(projectId));
+export const recordHandover = (projectId: number, body: HandoverCreate) => api.post<Handover>(handoversPath(projectId), body);
+export const uploadHandoverSlip = (projectId: number, handoverId: number, file: File) =>
+  api.upload<Handover>(`${handoversPath(projectId)}/${handoverId}/slip`, file);
+export const downloadHandoverSlip = (projectId: number, handover: Handover) =>
+  api.download(`${handoversPath(projectId)}/${handover.id}/slip`, handover.slip_name ?? "handover-slip");
+export const verifyHandoverSlip = (projectId: number, handoverId: number) =>
+  api.post<Handover>(`${handoversPath(projectId)}/${handoverId}/verify`);
+export const voidHandover = (projectId: number, handoverId: number, reason: string) =>
+  api.post<Handover>(`${handoversPath(projectId)}/${handoverId}/void`, { reason });
+
+export const voidCashEntry = (entryId: number, reason: string) => api.post<CashEntry>(`/cash/${entryId}/void`, { reason });
+/** Gross and fee are sent as decimal strings so six-decimal values are never rounded by a float. */
+export const correctCashReceipt = (entryId: number, gross: string, fee: string, reason: string) =>
+  api.post<CashEntry>(`/cash/${entryId}/correct`, { gross_amount: gross, commission_amount: fee, reason });
+export const listCashEntries = (params: { direction?: "IN" | "OUT"; voided?: boolean; month?: string } = {}) => {
+  const query = new URLSearchParams();
+  if (params.direction) query.set("direction", params.direction);
+  if (params.voided) query.set("voided", "true");
+  if (params.month) query.set("month", params.month);
+  const qs = query.toString();
+  return api.get<CashEntry[]>(`/cash${qs ? `?${qs}` : ""}`);
+};
+
+export const getAgentEvents = (invoiceId: number) => api.get<AgentEvent[]>(`/invoices/${invoiceId}/agent-events`);
+export const confirmAgentRate = (invoiceId: number, rate: number, reason: string) =>
+  api.post<AgentEvent[]>(`/invoices/${invoiceId}/agent-rate/confirm`, { rate, reason });
+export const changeInvoiceAgent = (invoiceId: number, agentId: number, reason: string) =>
+  api.post<AgentEvent[]>(`/invoices/${invoiceId}/agent/change`, { agent_id: agentId, reason });
+export const previewAgentRateBatch = (invoiceIds: number[], rate: number) =>
+  api.post<AgentRateBatchRow[]>("/invoices/agent-rate/batch/preview", { invoice_ids: invoiceIds, rate });
+export const confirmAgentRateBatch = (invoiceIds: number[], rate: number, reason: string) =>
+  api.post<AgentRateBatchResult>("/invoices/agent-rate/batch/confirm", { invoice_ids: invoiceIds, rate, reason });
+
+export const getVendorCashImpact = (vendorId: number) =>
+  api.get<{ older_receipts_to_correct: number }>(`/vendors/${vendorId}/cash-settlement-impact`);
+
+const CA_GATE_PATH = "/compliance/cash-settlement";
+export const getCaGate = () => api.get<CaGateStatus>(CA_GATE_PATH);
+export const getCaGateHistory = () => api.get<CaGateEvent[]>(`${CA_GATE_PATH}/history`);
+export const enableCaGate = (letter: File, note: string) => {
+  const fd = new FormData();
+  fd.append("letter", letter);
+  if (note.trim()) fd.append("note", note.trim());
+  return api.postForm<CaGateStatus>(`${CA_GATE_PATH}/enable`, fd);
+};
+export const disableCaGate = (reason: string) => api.post<CaGateStatus>(`${CA_GATE_PATH}/disable`, { reason });
+export const downloadCaLetter = (event: CaGateEvent) =>
+  api.download(`${CA_GATE_PATH}/letters/${event.id}`, event.document_name ?? "ca-clearance-letter.pdf");
