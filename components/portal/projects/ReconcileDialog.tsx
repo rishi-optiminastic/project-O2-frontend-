@@ -9,7 +9,14 @@ import { ApiError, formatDecimal, noteKey, reconcileSettlement, type SettlementS
 
 const stepId = (s: SettlementStep) => noteKey(s);
 
-/** Reconcile: every short or over step needs a written note explaining the difference. */
+/** Short, over, and not-yet steps that have an expected value all need an explanation. */
+const needsNote = (s: SettlementStep) =>
+  s.status === "short" || s.status === "over" || (s.status === "not_yet" && s.expected !== null);
+
+const stepSummary = (s: SettlementStep) =>
+  s.status === "not_yet" ? `not yet, expected ${formatDecimal(s.expected)}` : `${s.status}, difference ${formatDecimal(s.difference)}`;
+
+/** Reconcile: every short, over, or not-yet step needs a written note explaining the difference. */
 export function ReconcileDialog({
   projectId,
   steps,
@@ -21,7 +28,7 @@ export function ReconcileDialog({
   onDone: () => void;
   onClose: () => void;
 }) {
-  const off = steps.filter((s) => s.status === "short" || s.status === "over");
+  const off = steps.filter(needsNote);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -52,7 +59,7 @@ export function ReconcileDialog({
     >
       <form onSubmit={submit} className="flex flex-col gap-4">
         {off.map((s) => (
-          <Field key={stepId(s)} label={`${s.label}${s.party ? ` - ${s.party}` : ""}: ${s.status}, difference ${formatDecimal(s.difference)}`}>
+          <Field key={stepId(s)} label={`${s.label}${s.party ? ` - ${s.party}` : ""}: ${stepSummary(s)}`}>
             <textarea
               required
               rows={2}

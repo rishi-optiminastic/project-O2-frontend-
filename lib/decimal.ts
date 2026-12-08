@@ -1,7 +1,7 @@
 /** Exact decimal helpers for money that must never pass through a float. */
 
 const MICRO_DIGITS = 6;
-const DECIMAL_PATTERN = new RegExp(`^\d+(\.\d{1,${MICRO_DIGITS}})?$`);
+const DECIMAL_PATTERN = new RegExp(String.raw`^\d+(\.\d{1,${MICRO_DIGITS}})?$`);
 
 /** A non-negative decimal string as an integer count of millionths, or null when it is not one (or has over 6 decimals). */
 export function toMicro(value: string): bigint | null {

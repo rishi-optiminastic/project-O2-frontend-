@@ -19,6 +19,7 @@ const KIND_LABEL: Record<AgentEvent["kind"], string> = {
   captured_at_issue: "Captured at issue",
   historical_rate_confirmed: "Historical rate confirmed",
   ceo_agent_change: "Agent changed by CEO",
+  house_agent_zero: "House agent, 0% (backfill)",
 };
 
 const percent = (rate: number | null) => (rate === null ? "-" : `${rate}%`);

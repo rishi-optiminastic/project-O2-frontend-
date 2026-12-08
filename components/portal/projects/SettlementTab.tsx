@@ -88,13 +88,11 @@ export function SettlementTab({ projectId }: { projectId: number }) {
   return (
     <div className="flex flex-col gap-8">
       {!view.cleared && (
-        <>
-          <p role="status" className="rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm font-medium text-warning">
-            {NOT_CLEARED}
-          </p>
-          <CaGateCard onChanged={reloadAll} />
-        </>
+        <p role="status" className="rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm font-medium text-warning">
+          {NOT_CLEARED}
+        </p>
       )}
+      <CaGateCard onChanged={reloadAll} />
 
       <div className="flex flex-wrap items-center gap-3">
         <StatusPill status={view.status} />

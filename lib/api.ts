@@ -1316,7 +1316,7 @@ export interface Handover {
 export interface HandoverCreate { agent_id: number; amount: number; handover_date: string; received_by: string }
 
 export interface AgentEvent {
-  id: number; kind: "captured_at_issue" | "historical_rate_confirmed" | "ceo_agent_change";
+  id: number; kind: "captured_at_issue" | "historical_rate_confirmed" | "ceo_agent_change" | "house_agent_zero";
   old_agent_id: number | null; old_agent_name: string | null; new_agent_id: number | null; new_agent_name: string | null;
   old_rate: number | null; new_rate: number | null; old_amount: number | null; new_amount: number | null;
   reason: string | null; user_name: string | null; created_at: string;
