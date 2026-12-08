@@ -167,7 +167,7 @@ export function SettlementTab({ projectId }: { projectId: number }) {
               <Row key={b.bill_id}>
                 <Cell className="font-medium">{b.number ?? `#${b.bill_id}`}</Cell>
                 <Cell>
-                  <Badge tone={b.source === "needs_reconciliation" ? "warning" : "neutral"}>{SOURCE_LABEL[b.source]}</Badge>
+                  <Badge tone={b.source === null || b.source === "needs_reconciliation" ? "warning" : "neutral"}>{b.source ? SOURCE_LABEL[b.source] : "Needs reconciliation"}</Badge>
                 </Cell>
                 <Cell className="tabular-nums">{formatDecimal(b.taxable)}</Cell>
                 <Cell className="tabular-nums">{formatDecimal(b.gst)}</Cell>

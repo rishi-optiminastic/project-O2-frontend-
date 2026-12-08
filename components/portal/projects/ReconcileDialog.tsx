@@ -5,9 +5,9 @@ import { Field, inputClass } from "@/components/portal/ui";
 import { Modal, ModalFooter } from "@/components/portal/Modal";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
-import { ApiError, formatDecimal, reconcileSettlement, type SettlementStep } from "@/lib/api";
+import { ApiError, formatDecimal, noteKey, reconcileSettlement, type SettlementStep } from "@/lib/api";
 
-const stepId = (s: SettlementStep) => `${s.key}|${s.party ?? ""}`;
+const stepId = (s: SettlementStep) => noteKey(s);
 
 /** Reconcile: every short or over step needs a written note explaining the difference. */
 export function ReconcileDialog({
@@ -32,10 +32,9 @@ export function ReconcileDialog({
     setSaving(true);
     setError(null);
     try {
-      await reconcileSettlement(
-        projectId,
-        off.map((s) => ({ key: s.key, party: s.party, note: notes[stepId(s)].trim() })),
-      );
+      const body: Record<string, string> = {};
+      for (const s of off) body[stepId(s)] = notes[stepId(s)].trim();
+      await reconcileSettlement(projectId, body);
       onDone();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not reconcile");

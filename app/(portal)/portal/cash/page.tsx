@@ -57,8 +57,8 @@ export default function CashPage() {
 const monthLabel = (m: string) =>
   new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 
-/** Cash left after what went out and what was handed to agents. */
-const netCash = (m: CashMonth) => m.cash_received - m.cash_paid - m.handed_to_agents;
+/** Cash left after what went out. cash_paid already includes handovers to agents, so they are never subtracted again. */
+const netCash = (m: CashMonth) => m.cash_received - m.cash_paid;
 
 /** Overview: total invoice value (taxable + GST) and cash received / paid, month by month. */
 function CashOverview() {
@@ -78,14 +78,14 @@ function CashOverview() {
           sub={`${now ? monthLabel(now.month) : "This month"} · ${taxSplit(now?.invoice_taxable ?? 0, now?.invoice_gst ?? 0)}`}
         />
         <MetricCard label="Cash received" tone="success" value={dash(now?.cash_received ?? 0)} sub={`This month · ${formatINR(sum("cash_received"))} in 12 months`} />
-        <MetricCard label="Cash paid out" tone="warning" value={dash(now?.cash_paid ?? 0)} sub={`This month · ${formatINR(sum("cash_paid"))} in 12 months`} />
-        <MetricCard label="Handed to agents" tone="info" value={dash(now?.handed_to_agents ?? 0)} sub={`This month · ${formatINR(sum("handed_to_agents"))} in 12 months`} />
+        <MetricCard label="Cash paid out (incl. handovers)" tone="warning" value={dash(now?.cash_paid ?? 0)} sub={`This month · ${formatINR(sum("cash_paid"))} in 12 months`} />
+        <MetricCard label="Of which handed to agents" tone="info" value={dash(now?.handed_to_agents ?? 0)} sub={`This month · ${formatINR(sum("handed_to_agents"))} in 12 months`} />
       </div>
 
       {loading && !data ? (
         <Empty message="Loading the overview…" />
       ) : (
-        <Table head={["Month", "Invoices", "Total invoice value", "Taxable", "GST", "Cash received", "Cash paid out", "Handed to agents", "Net cash"]}>
+        <Table head={["Month", "Invoices", "Total invoice value", "Taxable", "GST", "Cash received", "Cash paid out (incl. handovers)", "Of which handed to agents", "Net cash"]}>
           {[...rows].reverse().map((r) => (
             <Row key={r.month}>
               <Cell className="font-medium">{monthLabel(r.month)}</Cell>
@@ -108,7 +108,7 @@ function CashOverview() {
             <Cell className="tabular-nums font-medium">{formatINR(sum("cash_received"))}</Cell>
             <Cell className="tabular-nums font-medium">{formatINR(sum("cash_paid"))}</Cell>
             <Cell className="tabular-nums font-medium">{formatINR(sum("handed_to_agents"))}</Cell>
-            <Cell className="tabular-nums font-medium">{formatINR(sum("cash_received") - sum("cash_paid") - sum("handed_to_agents"))}</Cell>
+            <Cell className="tabular-nums font-medium">{formatINR(sum("cash_received") - sum("cash_paid"))}</Cell>
           </Row>
         </Table>
       )}

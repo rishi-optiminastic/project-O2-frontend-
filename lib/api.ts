@@ -1183,6 +1183,8 @@ export interface UpsCode {
   cash_paid: number;
   /** True while an older receipt from a vendor in the flow has no gross amount recorded. */
   needs_reconciliation: boolean;
+  /** Released payouts to the vendor on this code; only for vendors in the cash settlement flow. */
+  paid_to_vendor?: number | null;
 }
 
 /** Someone who carries cash. The built-in Group Co agent earns no commission. */
@@ -1265,7 +1267,8 @@ export type BillAllocationSource = "bill_line_allocation" | "single_project_bill
 export interface BillAllocation {
   bill_id: number;
   number: string | null;
-  source: BillAllocationSource;
+  /** Null while the bill cannot be allocated (see problem). */
+  source: BillAllocationSource | null;
   taxable: string | null;
   gst: string | null;
   tds: string | null;
@@ -1354,9 +1357,11 @@ export const getSettlement = (projectId: number) => api.get<SettlementView>(sett
 export const getSettlementVersions = (projectId: number) => api.get<SettlementVersions>(`${settlementPath(projectId)}/versions`);
 export const getSettlementVersion = (projectId: number, version: number) =>
   api.get<SettlementVersionView>(`${settlementPath(projectId)}/versions/${version}`);
-export interface ReconcileNote { key: string; party: string | null; note: string }
+/** The backend names a step's note "<key>:<party>", with an empty party for project-wide steps. */
+export const noteKey = (step: { key: string; party: string | null }) => `${step.key}:${step.party ?? ""}`;
+export type ReconcileNotes = Record<string, string>;
 /** One note for every short or over step. */
-export const reconcileSettlement = (projectId: number, notes: ReconcileNote[]) =>
+export const reconcileSettlement = (projectId: number, notes: ReconcileNotes) =>
   api.post<SettlementView>(`${settlementPath(projectId)}/reconcile`, { notes });
 export const unreconcileSettlement = (projectId: number, reason: string) =>
   api.post<SettlementView>(`${settlementPath(projectId)}/unreconcile`, { reason });
