@@ -1354,8 +1354,9 @@ export const getSettlement = (projectId: number) => api.get<SettlementView>(sett
 export const getSettlementVersions = (projectId: number) => api.get<SettlementVersions>(`${settlementPath(projectId)}/versions`);
 export const getSettlementVersion = (projectId: number, version: number) =>
   api.get<SettlementVersionView>(`${settlementPath(projectId)}/versions/${version}`);
-/** `notes` maps a short or over step's key to the note the reconciler wrote for it. */
-export const reconcileSettlement = (projectId: number, notes: Record<string, string>) =>
+export interface ReconcileNote { key: string; party: string | null; note: string }
+/** One note for every short or over step. */
+export const reconcileSettlement = (projectId: number, notes: ReconcileNote[]) =>
   api.post<SettlementView>(`${settlementPath(projectId)}/reconcile`, { notes });
 export const unreconcileSettlement = (projectId: number, reason: string) =>
   api.post<SettlementView>(`${settlementPath(projectId)}/unreconcile`, { reason });

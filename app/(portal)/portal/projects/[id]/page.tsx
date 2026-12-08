@@ -9,6 +9,7 @@ import { Modal, ModalFooter } from "@/components/portal/Modal";
 import { ProjectForm } from "@/components/portal/projects/ProjectForm";
 import { ProjectVendorsForm } from "@/components/portal/projects/ProjectVendorsForm";
 import { AssignVendorForm } from "@/components/portal/projects/AssignVendorForm";
+import { SettlementTab } from "@/components/portal/projects/SettlementTab";
 import { Tabs } from "@/components/portal/Tabs";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
@@ -17,8 +18,8 @@ import { formatDate, formatINR } from "@/lib/utils";
 import { taxSplit } from "@/lib/invoice";
 import { api, ApiError, type MouSent, type ProjectDetail, type ProjectVendor, type WorkOrderSent } from "@/lib/api";
 
-type ProjectTab = "overview" | "client" | "vendors" | "margin";
-const PROJECT_TABS: ProjectTab[] = ["overview", "client", "vendors", "margin"];
+type ProjectTab = "overview" | "client" | "vendors" | "margin" | "settlement";
+const PROJECT_TABS: ProjectTab[] = ["overview", "client", "vendors", "margin", "settlement"];
 
 export default function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -260,6 +261,7 @@ export default function ProjectDetailPage() {
             { key: "client", label: "Client", badge: project?.client_invoices.length || undefined },
             { key: "vendors", label: "Vendors", badge: project?.vendors.length || undefined },
             { key: "margin", label: "Margin by service", badge: negativeMargins || undefined, badgeTone: negativeMargins ? "danger" : undefined },
+            { key: "settlement", label: "Settlement" },
           ]}
           active={tab}
           onChange={changeTab}
@@ -519,6 +521,8 @@ export default function ProjectDetailPage() {
             </section>
           </>
         )}
+
+        {tab === "settlement" && project && <SettlementTab projectId={project.id} />}
       </div>
 
       {editOpen && project && (
