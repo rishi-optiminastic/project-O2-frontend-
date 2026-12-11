@@ -3,18 +3,18 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Plus, BadgeCheck, Building2, Check, FileUp, FolderPlus, X } from "lucide-react";
+import { Plus, BadgeCheck, Building2, Check, FolderPlus, X } from "lucide-react";
 import { PortalShell } from "@/components/portal/PortalShell";
-import { PageHeading, Table, Row, Cell, Empty, StatusPill, Field, inputClass } from "@/components/portal/ui";
+import { PageHeading, Table, Row, Cell, Empty, StatusPill, inputClass } from "@/components/portal/ui";
 import { Select } from "@/components/portal/Select";
 import { Modal, ModalFooter } from "@/components/portal/Modal";
 import { VendorFields, vendorPayload } from "@/components/portal/vendors/VendorFields";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
-import { api, ApiError, type Project, type ProjectDetail, type Service, type Vendor, type VendorInvoice } from "@/lib/api";
+import { api, ApiError, type Project, type ProjectDetail, type Service, type Vendor } from "@/lib/api";
 import { formatINR } from "@/lib/utils";
-import { FIELD_RULES, GST_RATE_OPTIONS, NUMBER_RULES, indiaToday, pastDateRule } from "@/lib/validation";
+import { NUMBER_RULES } from "@/lib/validation";
 
 export default function VendorsPage() {
   const { data, loading, refetch } = useApi<Vendor[]>("/vendors");
@@ -116,23 +116,9 @@ export default function VendorsPage() {
 /** A project assignment made in step 2 of onboarding: one service on one project, at an agreed cost. */
 type AssignRow = { key: number; projectId: string; serviceId: string; cost: string };
 
-/** The vendor's first bill, uploaded in step 2 and mapped to the assignments there. */
-type BillDraft = {
-  number: string;
-  date: string;
-  projectId: string;
-  gstRate: string;
-  /** Percentage (rate) of Optiminastic's commission on this bill; empty = the vendor's rate. */
-  rate: string;
-  file: File | null;
-  /** Amount billed per assignment row (by row key). */
-  amounts: Record<number, string>;
-};
-
 type Done = {
   vendor: Vendor;
   codes: { code: string; service: string; project: string; cost: number }[];
-  bill: { number: string; amount: number; commission: number; payable: number; file: boolean } | null;
   failed: string[];
 };
 
@@ -143,8 +129,8 @@ let rowKey = 0;
  *
  * 1. Vendor details: the onboarding fields, the services it provides and its bank accounts.
  *    Saving creates the vendor.
- * 2. Project assignments and upload invoice: assign the vendor to project services (each
- *    gets a UPS code) and record its first invoice mapped to those codes. It can be skipped.
+ * 2. Jobs: assign the vendor to project services (each gets a UPS code). It can be skipped.
+ *    Invoices are uploaded later from the vendor's page, where they are matched to these codes.
  */
 function VendorForm({ open, onOpenChange, onSaved }: { open: boolean; onOpenChange: (v: boolean) => void; onSaved: () => void }) {
   const [error, setError] = useState<string | null>(null);
@@ -193,7 +179,7 @@ function VendorForm({ open, onOpenChange, onSaved }: { open: boolean; onOpenChan
   const description = done
     ? "The vendor is saved. Each assignment has its UPS code, printed on the work order and quoted on the vendor's invoices."
     : created
-      ? "Step 2 of 2: assign the vendor to project services (each gets a UPS code) and upload its invoice, mapped to those codes."
+      ? "Step 2 of 2: assign the vendor to project services. Each job gets a UPS code; upload invoices from the vendor's page."
       : `${canAssign ? "Step 1 of 2: " : ""}Enter the GSTIN to fill the name and address. Everything is required except the COI and MSME number.`;
 
   return (
@@ -275,12 +261,11 @@ function VendorForm({ open, onOpenChange, onSaved }: { open: boolean; onOpenChan
   );
 }
 
-/** Step 2: project assignments (each a UPS code) and the vendor's invoice mapped to them. */
+/** Step 2: project assignments (jobs), each given a UPS code. Invoices are uploaded from the vendor's page. */
 function AssignmentsStep({ vendor, onDone, onSkip }: { vendor: Vendor; onDone: (done: Done) => void; onSkip: () => void }) {
   const { data: projects } = useApi<Project[]>("/projects");
   const { data: catalogue } = useApi<Service[]>("/services");
   const [rows, setRows] = useState<AssignRow[]>(() => [{ key: ++rowKey, projectId: "", serviceId: "", cost: "" }]);
-  const [bill, setBill] = useState<BillDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -289,27 +274,15 @@ function AssignmentsStep({ vendor, onDone, onSkip }: { vendor: Vendor; onDone: (
   const provides = (id: string) => vendor.services.some((s) => String(s.id) === id);
   const filled = rows.filter((r) => r.projectId && r.serviceId);
   const repeated = filled.find((r, i) => filled.findIndex((x) => x.projectId === r.projectId && x.serviceId === r.serviceId) !== i);
-  // A bill covers one project: the projects that have assignments here.
-  const billProjects = [...new Set(filled.map((r) => r.projectId))];
-  const billProject = bill ? bill.projectId || (billProjects.length === 1 ? billProjects[0] : "") : "";
-  const billRows = filled.filter((r) => r.projectId === billProject);
-  const billTotal = billRows.reduce((s, r) => s + Number(bill?.amounts[r.key] || 0), 0);
+  const projectIds = [...new Set(filled.map((r) => r.projectId))];
 
   function updateRow(key: number, change: Partial<AssignRow>) {
     setRows((all) => all.map((r) => (r.key === key ? { ...r, ...change } : r)));
-  }
-  function updateBill(change: Partial<BillDraft>) {
-    setBill((b) => (b ? { ...b, ...change } : b));
   }
 
   function problem(): string | null {
     if (filled.length === 0) return "Assign the vendor to at least one project service, or skip this step.";
     if (repeated) return "The same service on the same project is listed twice. Keep one.";
-    if (bill) {
-      if (!bill.number.trim()) return "Enter the invoice number of the uploaded invoice.";
-      if (!billProject) return "Choose which project the uploaded invoice is for.";
-      if (billTotal <= 0) return "Map the invoice: enter an amount against at least one UPS code.";
-    }
     return null;
   }
 
@@ -322,7 +295,7 @@ function AssignmentsStep({ vendor, onDone, onSkip }: { vendor: Vendor; onDone: (
     }
     setSaving(true);
     setError(null);
-    const result: Done = { vendor, codes: [], bill: null, failed: [] };
+    const result: Done = { vendor, codes: [], failed: [] };
 
     // A service the vendor is assigned is one it provides.
     const missing = [...new Set(filled.map((r) => r.serviceId).filter((id) => !provides(id)))];
@@ -337,8 +310,7 @@ function AssignmentsStep({ vendor, onDone, onSkip }: { vendor: Vendor; onDone: (
     }
 
     // One call per project, with every service the vendor delivers there.
-    const assignmentId = new Map<number, number>(); // row key -> UPS code id
-    for (const projectId of billProjects) {
+    for (const projectId of projectIds) {
       const mine = filled.filter((r) => r.projectId === projectId);
       try {
         const saved = await api.put<ProjectDetail>(`/projects/${projectId}/vendors/${vendor.id}`, {
@@ -347,44 +319,9 @@ function AssignmentsStep({ vendor, onDone, onSkip }: { vendor: Vendor; onDone: (
         const pv = saved.vendors.find((v) => v.vendor_id === vendor.id);
         for (const s of pv?.services ?? []) {
           result.codes.push({ code: s.code, service: s.service_title, project: `${saved.code} ${saved.title}`, cost: s.agreed_cost });
-          const row = mine.find((r) => Number(r.serviceId) === s.service_id);
-          if (row) assignmentId.set(row.key, s.id);
         }
       } catch (err) {
         result.failed.push(`${project(projectId)?.code ?? "Project"}: ${err instanceof ApiError ? err.message : "not assigned"}`);
-      }
-    }
-
-    // The uploaded invoice, charged against the UPS codes just generated.
-    if (bill) {
-      const lines = billRows
-        .filter((r) => Number(bill.amounts[r.key] || 0) > 0 && assignmentId.has(r.key))
-        .map((r) => ({ assignment_id: assignmentId.get(r.key), amount: Number(bill.amounts[r.key]) }));
-      if (lines.length === 0) {
-        result.failed.push(`Invoice ${bill.number}: its project assignment was not made, so it was not recorded.`);
-      } else {
-        try {
-          const created = await api.post<VendorInvoice>("/vendors/invoices", {
-            vendor_id: vendor.id,
-            invoice_number: bill.number.trim(),
-            invoice_date: bill.date,
-            lines,
-            gst_rate: Number(bill.gstRate),
-            ...(bill.rate.trim() !== "" ? { commission_rate: Number(bill.rate) } : {}),
-          });
-          let file = false;
-          if (bill.file) {
-            try {
-              await api.upload(`/vendors/invoices/${created.id}/document`, bill.file);
-              file = true;
-            } catch (err) {
-              result.failed.push(`Invoice ${bill.number} is saved, but its file was not uploaded: ${err instanceof ApiError ? err.message : "upload failed"}`);
-            }
-          }
-          result.bill = { number: created.invoice_number, amount: created.invoice_amount, commission: created.commission_amount, payable: created.amount_payable, file };
-        } catch (err) {
-          result.failed.push(`Invoice ${bill.number}: ${err instanceof ApiError ? err.message : "not recorded"}`);
-        }
       }
     }
     setSaving(false);
@@ -448,109 +385,9 @@ function AssignmentsStep({ vendor, onDone, onSkip }: { vendor: Vendor; onDone: (
           >
             <FolderPlus className="h-4 w-4" /> Assign to project
           </Button>
-          {!bill && (
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              magnetic={false}
-              disabled={filled.length === 0}
-              title={filled.length === 0 ? "Assign the vendor to a project first, so the invoice can be mapped to its UPS codes" : undefined}
-              onClick={() => setBill({ number: "", date: indiaToday(), projectId: "", gstRate: "18", rate: "", file: null, amounts: {} })}
-            >
-              <FileUp className="h-4 w-4" /> Upload invoice
-            </Button>
-          )}
         </div>
       </fieldset>
 
-      {/* The vendor's invoice, mapped to the UPS codes of the assignments above. */}
-      {bill && (
-        <fieldset className="flex flex-col gap-3 rounded-2xl border border-line p-4">
-          <legend className="px-1 text-xs tracking-eyebrow text-secondary">Upload invoice</legend>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Invoice number">
-              <input value={bill.number} onChange={(e) => updateBill({ number: e.target.value })} {...FIELD_RULES.invoiceNumber} className={inputClass} />
-            </Field>
-            <Field label="Invoice date">
-              <input value={bill.date} onChange={(e) => updateBill({ date: e.target.value })} {...pastDateRule()} className={inputClass} />
-            </Field>
-            <Field label="GST rate">
-              <Select value={bill.gstRate} onValueChange={(v) => updateBill({ gstRate: v })} options={GST_RATE_OPTIONS} />
-            </Field>
-            <Field label="Percentage (rate) %">
-              <input
-                type="number"
-                min={0}
-                max={100}
-                step="0.01"
-                value={bill.rate}
-                onChange={(e) => updateBill({ rate: e.target.value })}
-                placeholder={`Vendor's rate (${vendor.commission_rate}%)`}
-                title="Optiminastic's commission on this invoice. Left empty, the vendor's percentage (rate)."
-                className={inputClass}
-              />
-            </Field>
-            {billProjects.length > 1 && (
-              <Field label="Project on this invoice">
-                <Select
-                  value={billProject}
-                  onValueChange={(v) => updateBill({ projectId: v, amounts: {} })}
-                  placeholder="Choose the project"
-                  options={billProjects.map((id) => ({ value: id, label: `${project(id)?.code ?? ""} ${project(id)?.title ?? ""}` }))}
-                />
-              </Field>
-            )}
-            <Field label="Invoice file (PDF or image)">
-              <input
-                type="file"
-                accept="application/pdf,image/png,image/jpeg,image/webp"
-                onChange={(e) => updateBill({ file: e.target.files?.[0] ?? null })}
-                className="block w-full text-sm text-secondary file:mr-3 file:rounded-full file:border file:border-line file:bg-white file:px-4 file:py-2 file:text-sm file:font-medium file:text-foreground hover:file:bg-mist"
-              />
-            </Field>
-          </div>
-          {billRows.length > 0 && (
-            <div className="overflow-x-auto rounded-xl border border-line">
-              <table className="w-full min-w-[440px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-line text-xs tracking-eyebrow text-ink-40">
-                    <th className="px-3 py-2 font-medium">Map (UPS code)</th>
-                    <th className="px-3 py-2 font-medium">Agreed</th>
-                    <th className="w-40 px-3 py-2 font-medium">Billed (₹, before GST)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {billRows.map((r) => (
-                    <tr key={r.key} className="border-b border-line/60 last:border-0">
-                      <td className="px-3 py-2">
-                        <span className="font-medium">{serviceName(r.serviceId)}</span>
-                        <span className="block text-xs text-ink-40">UPS code generated on save</span>
-                      </td>
-                      <td className="px-3 py-2 tabular-nums text-secondary">{formatINR(Number(r.cost || 0))}</td>
-                      <td className="px-3 py-2">
-                        <input
-                          {...NUMBER_RULES.money}
-                          value={bill.amounts[r.key] ?? ""}
-                          onChange={(e) => updateBill({ amounts: { ...bill.amounts, [r.key]: e.target.value } })}
-                          aria-label={`Amount billed for ${serviceName(r.serviceId)}`}
-                          className={inputClass}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <div className="flex items-center justify-between gap-3 text-xs text-ink-40">
-            <span>Invoice amount {formatINR(billTotal)} before GST. TDS follows the vendor&apos;s TDS section; the commission is kept back from the payout.</span>
-            <button type="button" onClick={() => setBill(null)} className="shrink-0 underline hover:text-foreground">
-              Remove invoice
-            </button>
-          </div>
-        </fieldset>
-      )}
 
       {error && <p className="text-sm text-danger">⚠ {error}</p>}
       <ModalFooter>
@@ -558,14 +395,14 @@ function AssignmentsStep({ vendor, onDone, onSkip }: { vendor: Vendor; onDone: (
           Skip for now
         </Button>
         <Button type="submit" magnetic={false} disabled={saving || !!repeated}>
-          {saving ? "Saving…" : bill ? "Save assignments and invoice" : "Save assignments"}
+          {saving ? "Saving…" : "Save assignments"}
         </Button>
       </ModalFooter>
     </form>
   );
 }
 
-/** After step 2: the UPS codes generated and the invoice recorded. */
+/** After step 2: the UPS codes generated. */
 function DoneSummary({ done, onClose }: { done: Done; onClose: () => void }) {
   return (
     <div className="flex flex-col gap-4">
@@ -593,13 +430,6 @@ function DoneSummary({ done, onClose }: { done: Done; onClose: () => void }) {
           </table>
         </div>
       )}
-      {done.bill && (
-        <p className="rounded-2xl border border-line bg-mist/50 p-4 text-sm text-secondary">
-          Invoice <span className="font-medium text-foreground">{done.bill.number}</span> recorded: {formatINR(done.bill.amount)} before GST,
-          commission {formatINR(done.bill.commission)}, paid to vendor <span className="font-medium text-foreground">{formatINR(done.bill.payable)}</span>
-          {done.bill.file ? " · file attached." : "."}
-        </p>
-      )}
       {done.failed.length > 0 && (
         <div role="alert" className="rounded-2xl border border-danger/30 bg-danger-soft p-4 text-sm text-danger">
           <p className="font-medium">The vendor is saved, but not everything went through:</p>
@@ -608,7 +438,7 @@ function DoneSummary({ done, onClose }: { done: Done; onClose: () => void }) {
               <li key={f}>{f}</li>
             ))}
           </ul>
-          <p className="mt-1">Finish it from the vendor&apos;s page (Jobs, Upload invoice).</p>
+          <p className="mt-1">Finish it from the vendor&apos;s page (Jobs).</p>
         </div>
       )}
       <ModalFooter>
@@ -625,9 +455,9 @@ function DoneSummary({ done, onClose }: { done: Done; onClose: () => void }) {
   );
 }
 
-/** Where the user is in onboarding: vendor details, then project assignments and invoice. */
+/** Where the user is in onboarding: vendor details, then jobs. */
 function OnboardSteps({ step }: { step: 1 | 2 }) {
-  const items = ["Vendor details", "Project assignments & invoice"];
+  const items = ["Vendor details", "Jobs (UPS codes)"];
   return (
     <ol className="mb-5 flex flex-wrap items-center gap-3 text-xs">
       {items.map((label, i) => {

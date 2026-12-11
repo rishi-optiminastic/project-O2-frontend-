@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { ArrowLeft, Mail, Phone, Package, BadgeCheck, Plus, Pencil, Layers, FileText, Briefcase, Link2 } from "lucide-react";
+import { ArrowLeft, Mail, Phone, Package, BadgeCheck, Plus, Pencil, Layers, FileText, Briefcase } from "lucide-react";
 import { PortalShell } from "@/components/portal/PortalShell";
 import {
   Panel,
@@ -135,11 +135,6 @@ export default function VendorDetailPage() {
             {vendor && canAddInvoice && (
               <Button size="sm" variant="secondary" magnetic={false} onClick={() => setInvOpen(true)}>
                 <Plus className="h-4 w-4" /> Upload invoice
-              </Button>
-            )}
-            {vendor && canManage && (
-              <Button size="sm" variant="secondary" magnetic={false} onClick={() => setJobsOpen(true)} title="Map this vendor to a project service; each mapping gets a UPS code">
-                <Link2 className="h-4 w-4" /> Map (UPS code)
               </Button>
             )}
             {vendor && (
