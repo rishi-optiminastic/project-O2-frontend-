@@ -10,6 +10,7 @@ import { ProjectForm } from "@/components/portal/projects/ProjectForm";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
+import { formatMarginRate } from "@/lib/project";
 import { useMonth, withMonth } from "@/lib/month";
 import { formatDate, formatINR } from "@/lib/utils";
 import type { Project } from "@/lib/api";
@@ -43,7 +44,7 @@ export default function ProjectsPage() {
         />
 
         {data && data.length > 0 ? (
-          <Table head={["Project", "Client", "Services", "Contract value", "Start month"]}>
+          <Table head={["Project", "Client", "Services", "Contract value", "Margin", "Start month"]}>
             {data.map((p) => (
               <Row key={p.id} onClick={() => router.push(`/portal/projects/${p.id}`)}>
                 <Cell className="font-medium">
@@ -57,6 +58,10 @@ export default function ProjectsPage() {
                 <Cell className="tabular-nums">
                   {p.contract_value ? formatINR(p.contract_value) : "-"}
                   <span className="block text-xs text-ink-40">{formatINR(p.billed)} billed</span>
+                </Cell>
+                <Cell className={"tabular-nums " + (p.margin < 0 ? "text-danger" : "")}>
+                  {formatINR(p.margin)}
+                  <span className="block text-xs text-ink-40">{formatMarginRate(p)} of billed</span>
                 </Cell>
                 <Cell className="text-ink-40">
                   {p.start_date ? new Date(`${p.start_date}T00:00:00`).toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : "-"}

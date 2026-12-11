@@ -16,6 +16,7 @@ import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
 import { formatDate, formatINR } from "@/lib/utils";
 import { taxSplit } from "@/lib/invoice";
+import { formatMarginRate } from "@/lib/project";
 import { api, ApiError, type MouSent, type ProjectDetail, type ProjectVendor, type WorkOrderSent } from "@/lib/api";
 
 type ProjectTab = "overview" | "client" | "vendors" | "margin" | "settlement";
@@ -174,7 +175,7 @@ export default function ProjectDetailPage() {
   const marginCard = (
     <MetricCard
       label="Margin"
-      value={formatINR(project?.margin ?? 0)}
+      value={project ? `${formatINR(project.margin)} · ${formatMarginRate(project)}` : formatINR(0)}
       sub={
         !project
           ? "Billed minus vendor invoices"
