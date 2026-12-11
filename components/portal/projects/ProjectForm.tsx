@@ -7,7 +7,7 @@ import { Select } from "@/components/portal/Select";
 import { Field, inputClass } from "@/components/portal/ui";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatINR } from "@/lib/utils";
 import { AssignVendorsPanel } from "@/components/portal/projects/AssignVendorForm";
 import { api, ApiError, type Client, type ProjectDetail, type ProjectService, type Service } from "@/lib/api";
 import { indiaToday, NUMBER_RULES } from "@/lib/validation";
@@ -55,6 +55,14 @@ function defaultBudget(contractValue: string): string {
   const value = num(contractValue);
   if (!Number.isFinite(value) || value <= 0) return "";
   return ((value * DEFAULT_VENDOR_BUDGET_PERCENT) / PERCENT).toFixed(2);
+}
+
+/** The message when the vendor budget is more than a set contract value, else null. */
+function budgetOverContract(contractValue: string, budget: string): string | null {
+  const contract = num(contractValue);
+  const planned = num(budget);
+  if (!(contract > 0) || !(planned > contract)) return null;
+  return `The vendor budget cannot be more than the contract value (${formatINR(contract)}).`;
 }
 
 /**
@@ -115,6 +123,7 @@ export function ProjectForm({
 
   const choices = serviceChoices(services, project);
   const chosen = choices.filter((s) => form.service_ids.includes(s.id));
+  const budgetError = budgetOverContract(form.contract_value, form.budget);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -124,6 +133,10 @@ export function ProjectForm({
     }
     if (form.service_ids.length === 0) {
       setError("Choose at least one service this project bills.");
+      return;
+    }
+    if (budgetError) {
+      setError(budgetError);
       return;
     }
     setSaving(true);
@@ -233,8 +246,10 @@ export function ProjectForm({
             value={form.budget}
             onChange={(e) => set("budget", e.target.value)}
             placeholder="Planned spend on vendors"
+            aria-invalid={budgetError ? true : undefined}
             className={inputClass}
           />
+          {budgetError && <span className="text-xs text-danger">{budgetError}</span>}
         </Field>
         <Field label="Start month">
           <input type="month" required value={form.start_month} onChange={(e) => set("start_month", e.target.value)} className={inputClass} />
