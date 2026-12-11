@@ -47,7 +47,7 @@ function reportDueDate(month: string): string {
 const num = (v: string) => (v.trim() === "" ? 0 : Number(v));
 
 /** New projects plan to spend this share of the contract value on vendors, unless changed. */
-const DEFAULT_VENDOR_BUDGET_PERCENT = 99;
+const DEFAULT_VENDOR_BUDGET_PERCENT = 90;
 const PERCENT = 100;
 
 /** The default vendor budget for a contract value, or "" when there is no usable value. */
