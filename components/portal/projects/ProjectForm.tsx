@@ -93,6 +93,8 @@ export function ProjectForm({
   const [form, setForm] = useState<FormState>(() => initialState(project));
   // Step 2 of creating: the project just created, being given its vendors.
   const [created, setCreated] = useState<ProjectDetail | null>(null);
+  // What happened to the MOU emailed to the client on create, kept while vendors are assigned.
+  const [mouStatus, setMouStatus] = useState<{ sent: boolean; note: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -154,7 +156,10 @@ export function ProjectForm({
         ? await api.patch<ProjectDetail>(`/projects/${project.id}`, body)
         : await api.post<ProjectDetail>("/projects", body);
       if (project || stacked) finish(saved);
-      else setCreated(saved); // on to step 2: assign vendors
+      else {
+        setMouStatus({ sent: !!saved.mou_sent_at, note: saved.mou_note ?? null });
+        setCreated(saved); // on to step 2: assign vendors
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to save the project");
     } finally {
@@ -179,6 +184,14 @@ export function ProjectForm({
       }
     >
       {!project && !stacked && <Steps step={created ? 2 : 1} />}
+      {created && mouStatus && (
+        <p
+          role="status"
+          className={"mb-4 rounded-xl border px-3.5 py-2.5 text-sm " + (mouStatus.note ? "border-warning-line bg-warning-soft text-warning" : "border-line bg-mist/50 text-secondary")}
+        >
+          {mouStatus.note ?? (mouStatus.sent ? "The MOU was emailed to the client." : null)}
+        </p>
+      )}
       {created ? (
         <AssignVendorsPanel project={created} onSaved={setCreated} onClose={() => finish(created)} cancelLabel="Skip for now" submitLabel="Save vendors" />
       ) : (

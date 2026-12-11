@@ -739,6 +739,8 @@ export interface ServiceMargin {
 export interface ProjectDetail extends Project {
   /** When the client MOU was last emailed; null if it never was. */
   mou_sent_at: string | null;
+  /** Only on create: why the MOU was not emailed to the client, if it was not. */
+  mou_note?: string | null;
   vendor_invoices: {
     id: number;
     vendor_id: number;
@@ -843,6 +845,17 @@ export interface ApprovalAction {
   created_at: string;
 }
 
+/** One sign-off stage of a payout, in order: Head of Finance, CFO, then CEO from Rs 10 lakh. */
+export interface ApprovalStage {
+  key: "head_of_finance" | "cfo" | "ceo";
+  label: string;
+  role: Role;
+  state: "done" | "waiting" | "rejected" | "pending";
+  approver_id?: number | null;
+  approver_name?: string | null;
+  approved_at?: string | null;
+}
+
 export interface Approval {
   id: number;
   payee_name: string;
@@ -863,6 +876,8 @@ export interface Approval {
   payment_reference?: string | null;
   released_at?: string | null;
   created_at: string;
+  /** The sign-off stages. Empty for payouts approved under the old single CEO sign-off. */
+  stages?: ApprovalStage[];
   actions?: ApprovalAction[];
 }
 
