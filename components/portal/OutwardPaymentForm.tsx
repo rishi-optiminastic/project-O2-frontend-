@@ -10,6 +10,7 @@ import { api, ApiError, type Vendor, type VendorPayable } from "@/lib/api";
 import { formatDate, formatINR } from "@/lib/utils";
 import { NUMBER_RULES, TEXT_MAX } from "@/lib/validation";
 import { emitPortalEvent, PORTAL_EVENTS } from "@/lib/events";
+import { splitEqually } from "@/lib/split";
 
 /**
  * Record an outward payment to a vendor, for CEO sign-off.
@@ -39,26 +40,6 @@ export function OutwardPaymentForm({
       {open && <PaymentFields initialVendorId={vendorId} onDone={() => onOpenChange(false)} />}
     </Modal>
   );
-}
-
-/** The same equal split the server makes: in paise, smallest debts settled first. */
-function splitEqually(amount: number, dues: { key: string; due: number }[]): Map<string, number> {
-  let remaining = Math.round(amount * 100);
-  const open = dues.map((d) => ({ key: d.key, owed: Math.round(d.due * 100) })).filter((d) => d.owed > 0).sort((a, b) => a.owed - b.owed);
-  const given = new Map<string, number>();
-  open.forEach((d, i) => {
-    const take = Math.min(d.owed, Math.floor(remaining / (open.length - i)));
-    given.set(d.key, take);
-    remaining -= take;
-  });
-  for (const d of open) {
-    if (remaining <= 0) break;
-    if ((given.get(d.key) ?? 0) < d.owed) {
-      given.set(d.key, (given.get(d.key) ?? 0) + 1);
-      remaining -= 1;
-    }
-  }
-  return new Map([...given].map(([k, p]) => [k, p / 100]));
 }
 
 /** The server's "oldest" split: the oldest invoice first (by date, then id), each line in turn. */

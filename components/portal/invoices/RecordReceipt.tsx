@@ -12,7 +12,7 @@ import { emitPortalEvent, PORTAL_EVENTS } from "@/lib/events";
 import { api, ApiError, type Client, type CompanyBank, type Invoice } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { FIELD_RULES, NUMBER_RULES, indiaToday, pastDateRule } from "@/lib/validation";
-import { RECEIPT_TOLERANCE, cashToClear, oldestFirst, splitGst, splitOldestFirst, tdsStillExpected } from "@/lib/receipts";
+import { RECEIPT_TOLERANCE, cashToClear, oldestFirst, splitAcrossServices, splitGst, tdsStillExpected } from "@/lib/receipts";
 
 const CLOSED_STATUSES = ["Cancelled", "Fully Paid"];
 
@@ -278,13 +278,13 @@ function ReceiptForm({ invoices, onDone }: { invoices: Invoice[]; onDone: () => 
   );
 }
 
-/** The receipt split oldest invoice first, as text for the share inputs. */
+/** The receipt divided equally across the invoices' services, as text for the share inputs. */
 function sharesFor(total: number, invoices: Invoice[]): Record<number, string> {
-  const split = splitOldestFirst(total, invoices);
+  const split = splitAcrossServices(total, invoices);
   return Object.fromEntries(invoices.map((inv) => [inv.id, amountText(split[inv.id] ?? 0)]));
 }
 
-/** How much of the receipt goes to each invoice; filled oldest first and editable. */
+/** How much of the receipt goes to each invoice; divided equally across services and editable. */
 function SharesTable({
   invoices,
   shares,
@@ -298,7 +298,7 @@ function SharesTable({
 }) {
   return (
     <fieldset className="col-span-full flex flex-col gap-2">
-      <legend className="mb-2 text-xs tracking-eyebrow text-secondary">Split across the invoices (oldest first; edit any share)</legend>
+      <legend className="mb-2 text-xs tracking-eyebrow text-secondary">Split across the invoices (equally across all services; edit any share)</legend>
       <div className="flex flex-col divide-y divide-line/60 rounded-2xl border border-line">
         {invoices.map((inv) => (
           <div key={inv.id} className="grid grid-cols-1 items-center gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_12rem]">

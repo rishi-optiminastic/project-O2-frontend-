@@ -1,4 +1,5 @@
 import type { Invoice } from "@/lib/api";
+import { splitEqually, type Due } from "@/lib/split";
 
 /** Rounding slack, matching the backend's settlement tolerance. */
 export const RECEIPT_TOLERANCE = 0.01;
@@ -24,14 +25,26 @@ export function oldestFirst(invoices: Invoice[]): Invoice[] {
   return [...invoices].sort((a, b) => (a.invoice_date ?? "").localeCompare(b.invoice_date ?? "") || a.id - b.id);
 }
 
-/** Split ``total`` over the invoices oldest first, each up to the cash that clears it; what is left stays unallocated. */
-export function splitOldestFirst(total: number, invoices: Invoice[]): Record<number, number> {
-  let left = paise(total);
-  const split: Record<number, number> = {};
-  for (const inv of oldestFirst(invoices)) {
-    const share = Math.min(left, cashToClear(inv));
-    split[inv.id] = paise(Math.max(share, 0));
-    left = paise(left - split[inv.id]);
+/**
+ * Split ``total`` equally across every service (invoice line) on the invoices, each invoice up to
+ * the cash that clears it, which is shared over its lines. A service that needs less passes the
+ * rest to the others; what no invoice can take stays unallocated. Returned per invoice.
+ */
+export function splitAcrossServices(total: number, invoices: Invoice[]): Record<number, number> {
+  const dues: Due[] = invoices.flatMap((inv) => {
+    const lines = Math.max(inv.lines?.length ?? 0, 1);
+    const clear = Math.round(cashToClear(inv) * 100);
+    // The invoice's cash shared over its lines in paise; the first lines take any leftover paise.
+    return Array.from({ length: lines }, (_, i) => ({
+      key: `${inv.id}:${i}`,
+      due: (Math.floor(clear / lines) + (i < clear % lines ? 1 : 0)) / 100,
+    }));
+  });
+  const byLine = splitEqually(total, dues);
+  const split: Record<number, number> = Object.fromEntries(invoices.map((inv) => [inv.id, 0]));
+  for (const [key, amount] of byLine) {
+    const id = Number(key.split(":")[0]);
+    split[id] = paise(split[id] + amount);
   }
   return split;
 }
