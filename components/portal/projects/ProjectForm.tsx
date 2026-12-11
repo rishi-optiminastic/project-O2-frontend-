@@ -46,6 +46,17 @@ function reportDueDate(month: string): string {
 
 const num = (v: string) => (v.trim() === "" ? 0 : Number(v));
 
+/** New projects plan to spend this share of the contract value on vendors, unless changed. */
+const DEFAULT_VENDOR_BUDGET_PERCENT = 99;
+const PERCENT = 100;
+
+/** The default vendor budget for a contract value, or "" when there is no usable value. */
+function defaultBudget(contractValue: string): string {
+  const value = num(contractValue);
+  if (!Number.isFinite(value) || value <= 0) return "";
+  return ((value * DEFAULT_VENDOR_BUDGET_PERCENT) / PERCENT).toFixed(2);
+}
+
 /**
  * Create or edit a project: who it is for, the services it bills, the agreed fee and
  * the start month.
@@ -79,6 +90,14 @@ export function ProjectForm({
 
   function set<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  // The vendor budget follows the contract value at its default share until the user types their own.
+  function setContractValue(value: string) {
+    setForm((f) => {
+      const followsDefault = f.budget.trim() === "" || f.budget === defaultBudget(f.contract_value);
+      return { ...f, contract_value: value, budget: followsDefault ? defaultBudget(value) : f.budget };
+    });
   }
 
   function toggleService(id: number) {
@@ -203,7 +222,7 @@ export function ProjectForm({
           <input
             {...NUMBER_RULES.money}
             value={form.contract_value}
-            onChange={(e) => set("contract_value", e.target.value)}
+            onChange={(e) => setContractValue(e.target.value)}
             placeholder="Fee agreed with the client"
             className={inputClass}
           />
