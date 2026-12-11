@@ -8,6 +8,7 @@ import { MonthFilter } from "@/components/portal/MonthFilter";
 import { Tabs, type TabItem } from "@/components/portal/Tabs";
 import { ClientTdsTab, PurchaseGstTab, SalesGstTab, VendorTdsTab } from "@/components/portal/taxation/TaxRegisters";
 import { ClientForm16A } from "@/components/portal/taxation/ClientForm16A";
+import { ClientForm26AS } from "@/components/portal/taxation/ClientForm26AS";
 import { useApi } from "@/lib/useApi";
 import { useMonth, withMonth } from "@/lib/month";
 import { formatINR } from "@/lib/utils";
@@ -69,6 +70,7 @@ export default function TaxationPage() {
           {tab === "client-tds" && (
             <>
               <ClientForm16A onChanged={refetch} />
+              <ClientForm26AS />
               <ClientTdsTab month={month} onChanged={refetch} />
             </>
           )}

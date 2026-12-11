@@ -18,7 +18,7 @@ const FILE_ACCEPT = "application/pdf,image/png,image/jpeg,image/webp";
 const FY_START_MONTH = 4;
 /** How many financial years back a certificate can be recorded for. */
 const PAST_YEARS = 2;
-const QUARTERS = [
+export const QUARTERS = [
   { value: "1", label: "Q1 (April to June)" },
   { value: "2", label: "Q2 (July to September)" },
   { value: "3", label: "Q3 (October to December)" },
@@ -37,7 +37,7 @@ function financialYear(startYear: number): string {
 }
 
 /** This financial year and the PAST_YEARS before it, newest first. */
-function financialYears(): string[] {
+export function financialYears(): string[] {
   const [year, month] = indiaToday().split("-").map(Number);
   const current = month >= FY_START_MONTH ? year : year - 1;
   return Array.from({ length: PAST_YEARS + 1 }, (_, i) => financialYear(current - i));

@@ -145,6 +145,7 @@ export default function ClientDetailPage() {
                 <h2 className="mb-5 text-sm font-medium tracking-eyebrow text-secondary">Onboarding details</h2>
                 <div className="grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
                   <DataField label="GST number" value={client?.gst_number} mono />
+                  <DataField label="TAN" value={client?.tan || (client ? "Not given" : null)} mono />
                   <DataField label="Certificate of incorporation" value={client?.coi || (client ? "—" : null)} mono />
                   <DataField
                     label="CC emails"

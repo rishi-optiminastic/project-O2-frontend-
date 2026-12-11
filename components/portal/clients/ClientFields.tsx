@@ -94,6 +94,9 @@ export function ClientFields({ client, agents }: { client?: Client; agents: Agen
           />
         </Field>
       </div>
+      <Field label="TAN (optional)">
+        <input name="tan" {...FIELD_RULES.tan} defaultValue={client?.tan ?? ""} className={inputClass} />
+      </Field>
       <Field label="COI (optional)">
         <input name="coi" {...FIELD_RULES.cin} defaultValue={client?.coi ?? ""} className={inputClass} />
       </Field>

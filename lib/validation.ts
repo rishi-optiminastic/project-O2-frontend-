@@ -43,6 +43,7 @@ export const FIELD_RULES = {
     15,
   ),
   pan: code(`[A-Za-z]{3}${HOLDER_TYPE}[A-Za-z][0-9]{4}[A-Za-z]`, "10 characters like ABCDE1234F", 10),
+  tan: code("[A-Za-z]{4}[0-9]{5}[A-Za-z]", "10 characters like MUMA12345B: 4 letters, 5 digits, a letter", 10),
   ifsc: code("[A-Za-z]{4}0[A-Za-z0-9]{6}", "11 characters: 4 letters, a zero, then 6 letters or digits (e.g. HDFC0001234)", 11),
   accountNumber: code("[0-9]{9,18}", "9 to 18 digits, no spaces", 18, "numeric"),
   udyam: code("[Uu][Dd][Yy][Aa][Mm]-[A-Za-z]{2}-[0-9]{2}-[0-9]{7}", "Like UDYAM-MH-26-0012345", 19),
@@ -96,6 +97,7 @@ export function futureDateRule() {
 const FIELD_LABELS: Record<string, string> = {
   gst_number: "GSTIN",
   pan: "PAN",
+  tan: "TAN",
   ifsc_code: "IFSC",
   coi: "CIN",
   msme_number: "Udyam number",

@@ -334,6 +334,8 @@ export interface Client {
   phone?: string | null;
   billing_address?: string | null;
   gst_number?: string | null;
+  /** The TAN the client deducts our TDS under; matches it to our Form 26AS. */
+  tan?: string | null;
   coi?: string | null;
   /** Udyam (MSME) registered; the Udyam number is kept only when true. */
   msme: boolean;
@@ -1007,6 +1009,43 @@ export interface ClientTdsCertificate {
   /** Certificate less receipts: below zero is TDS the client has not deposited. */
   difference: number;
   status: "matched" | "short" | "excess";
+}
+
+/** Optiminastic's Form 26AS uploaded for a quarter (totals are year to date). */
+export interface Form26asStatement {
+  id: number;
+  financial_year: string;
+  quarter: number;
+  pan: string | null;
+  file_name: string;
+  deductors: number;
+  created_at: string;
+}
+
+export type Form26asStatus = "matched" | "short" | "excess" | "not_in_26as";
+
+/** A client's TDS on our receipts vs deposited under its TAN, from 1 April to the quarter's end. */
+export interface Form26asClientRow {
+  client_id: number;
+  client_name: string;
+  tan: string;
+  receipts_tds: number;
+  /** Null when the TAN is not in the 26AS. */
+  deposited_tds: number | null;
+  /** Deposited less receipts: below zero is TDS kept back but not deposited. */
+  difference: number;
+  status: Form26asStatus;
+  quarter_receipts_tds: number;
+  /** Null when the previous quarter's 26AS is not uploaded. */
+  quarter_deposited_tds: number | null;
+}
+
+export interface Form26asReconciliation {
+  statement: Form26asStatement;
+  clients: Form26asClientRow[];
+  /** Deductors in the 26AS whose TAN is no client's. */
+  unmatched: { tan: string; name: string; amount_paid: number; tds_deducted: number; tds_deposited: number }[];
+  clients_without_tan: { client_id: number; client_name: string; receipts_tds: number }[];
 }
 
 export interface ClientTdsRow {
