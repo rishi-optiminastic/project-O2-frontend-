@@ -27,13 +27,13 @@ const VIEWS: TabItem<View>[] = [
   { key: "overview", label: "Overview" },
   { key: "IN", label: "Cash receipt" },
   { key: "OUT", label: "Cash outward" },
-  { key: "agents", label: "Cash agents" },
+  { key: "agents", label: "Agents" },
 ];
 
 const DESCRIPTIONS: Record<View, string> = {
   overview: "Month by month: the total invoice value raised, and the cash received and paid out.",
-  IN: "Cash received from vendors through cash agents, against UPS codes. The amount is divided equally over the codes chosen.",
-  OUT: "Cash paid out through cash agents, against UPS codes. The amount is divided equally over the codes chosen.",
+  IN: "Cash received from vendors through agents, against UPS codes. The amount is divided equally over the codes chosen.",
+  OUT: "Cash paid out through agents, against UPS codes. The amount is divided equally over the codes chosen.",
   agents: "The people who carry cash, with their phone number and commission. Group Co is built in at 0%.",
 };
 
@@ -172,7 +172,7 @@ function CashEntries({ direction }: { direction: "IN" | "OUT" }) {
       {loading && !data ? (
         <Empty message="Loading cash entries…" />
       ) : rows.length > 0 ? (
-        <Table head={["Date", "Cash agent", ...(isIn ? ["Vendor"] : []), "UPS codes", "Amount", ...(isIn ? ["Gross"] : []), "Commission", "Note", ...(canVoid ? [""] : [])]}>
+        <Table head={["Date", "Agent", ...(isIn ? ["Vendor"] : []), "UPS codes", "Amount", ...(isIn ? ["Gross"] : []), "Commission", "Note", ...(canVoid ? [""] : [])]}>
           {rows.map((e) => (
             <Row key={e.id}>
               <Cell className="text-ink-40">{formatDate(e.entry_date)}</Cell>

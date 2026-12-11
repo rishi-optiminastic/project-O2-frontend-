@@ -136,16 +136,16 @@ export function CashForm({
         replaces
           ? "The earlier entry is voided. Check the details and record the corrected one."
           : isIn
-          ? "Cash received from a vendor through a cash agent, against that vendor's UPS codes."
-          : "Cash paid out through a cash agent, against one or more UPS codes."
+          ? "Cash received from a vendor through an agent, against that vendor's UPS codes."
+          : "Cash paid out through an agent, against one or more UPS codes."
       }
     >
       <form onSubmit={onSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="Cash agent">
+        <Field label="Agent">
           <Select
             value={agentId}
             onValueChange={setAgentId}
-            placeholder={agents ? (activeAgents.length ? "Who carried the cash?" : "No cash agent yet") : "Loading cash agents…"}
+            placeholder={agents ? (activeAgents.length ? "Who carried the cash?" : "No agent yet") : "Loading agents…"}
             options={activeAgents.map((a) => ({ value: String(a.id), label: `${a.name} · ${a.commission_rate}%` }))}
           />
         </Field>

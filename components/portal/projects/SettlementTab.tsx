@@ -27,8 +27,8 @@ import {
 const NOT_CLEARED = "Not cleared for live use. Pending CA review.";
 
 const SOURCE_LABEL: Record<BillAllocationSource, string> = {
-  bill_line_allocation: "Split by bill lines",
-  single_project_bill: "Whole bill, single project",
+  bill_line_allocation: "Split by invoice lines",
+  single_project_bill: "Whole invoice, single project",
   needs_reconciliation: "Needs reconciliation",
 };
 
@@ -158,9 +158,9 @@ export function SettlementTab({ projectId }: { projectId: number }) {
       )}
 
       {settlement.bill_allocations.length > 0 && (
-        <section aria-label="Vendor bills" className="flex flex-col gap-4">
-          <h2 className="text-sm font-medium tracking-eyebrow text-secondary">Vendor bills</h2>
-          <Table head={["Bill", "Source", "Taxable", "GST", "TDS", "Problem"]}>
+        <section aria-label="Vendor invoices" className="flex flex-col gap-4">
+          <h2 className="text-sm font-medium tracking-eyebrow text-secondary">Vendor invoices</h2>
+          <Table head={["Invoice", "Source", "Taxable", "GST", "TDS", "Problem"]}>
             {settlement.bill_allocations.map((b) => (
               <Row key={b.bill_id}>
                 <Cell className="font-medium">{b.number ?? `#${b.bill_id}`}</Cell>

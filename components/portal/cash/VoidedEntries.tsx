@@ -11,7 +11,7 @@ export function VoidedEntries({ rows }: { rows: CashEntry[] }) {
   return (
     <section className="flex flex-col gap-4" aria-label="Voided entries">
       <h2 className="text-sm font-medium tracking-eyebrow text-secondary">Voided</h2>
-      <Table head={["Entry", "Date", "Cash agent", "Amount", "Voided by", "Reason", "Replacement"]}>
+      <Table head={["Entry", "Date", "Agent", "Amount", "Voided by", "Reason", "Replacement"]}>
         {rows.map((e) => (
           <Row key={e.id}>
             <Cell className="font-mono text-xs">#{e.id}</Cell>

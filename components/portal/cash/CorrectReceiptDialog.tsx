@@ -49,7 +49,7 @@ export function CorrectReceiptDialog({
         <Field label="Gross handed over by the vendor (₹)">
           <input {...DECIMAL_INPUT} required value={gross} onChange={(e) => setGross(e.target.value)} className={inputClass} />
         </Field>
-        <Field label="Cash agent fee (₹)">
+        <Field label="Agent fee (₹)">
           <input {...DECIMAL_INPUT} required value={fee} onChange={(e) => setFee(e.target.value)} className={inputClass} />
         </Field>
       </div>

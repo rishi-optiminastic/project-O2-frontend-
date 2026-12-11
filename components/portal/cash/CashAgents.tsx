@@ -23,7 +23,7 @@ export function CashAgents() {
 
   const addButton = canManage && (
     <Button size="sm" magnetic={false} onClick={() => setEditing("new")}>
-      <Plus className="h-4 w-4" /> New cash agent
+      <Plus className="h-4 w-4" /> New agent
     </Button>
   );
 
@@ -31,7 +31,7 @@ export function CashAgents() {
     <div className="flex flex-col gap-5">
       <div className="flex justify-end">{addButton}</div>
       {loading && !data ? (
-        <Empty message="Loading cash agents…" />
+        <Empty message="Loading agents…" />
       ) : data && data.length > 0 ? (
         <Table head={["Name", "Phone", "Commission", "Status", ...(canManage ? [""] : [])]}>
           {data.map((a) => (
@@ -61,7 +61,7 @@ export function CashAgents() {
           ))}
         </Table>
       ) : (
-        <Empty icon={<UserRound className="h-5 w-5" />} message="No cash agents yet." action={addButton || undefined} />
+        <Empty icon={<UserRound className="h-5 w-5" />} message="No agents yet." action={addButton || undefined} />
       )}
       <CashAgentForm agent={editing} onClose={() => setEditing(null)} onSaved={refetch} />
     </div>
@@ -97,7 +97,7 @@ function CashAgentForm({ agent, onClose, onSaved }: { agent: CashAgent | "new" |
       onSaved();
       close();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not save the cash agent");
+      setError(err instanceof ApiError ? err.message : "Could not save the agent");
     } finally {
       setSaving(false);
     }
@@ -107,7 +107,7 @@ function CashAgentForm({ agent, onClose, onSaved }: { agent: CashAgent | "new" |
     <Modal
       open={agent !== null}
       onOpenChange={(v) => !v && close()}
-      title={existing ? `Edit ${existing.name}` : "New cash agent"}
+      title={existing ? `Edit ${existing.name}` : "New agent"}
       description={isGroup ? "Group Co is built in. It earns no commission and is always active." : "Someone who carries cash. The commission is a percentage of each cash entry made through them."}
     >
       {agent !== null && (
@@ -141,7 +141,7 @@ function CashAgentForm({ agent, onClose, onSaved }: { agent: CashAgent | "new" |
               Cancel
             </Button>
             <Button type="submit" magnetic={false} disabled={saving}>
-              {saving ? "Saving…" : existing ? "Save changes" : "Add cash agent"}
+              {saving ? "Saving…" : existing ? "Save changes" : "Add agent"}
             </Button>
           </ModalFooter>
         </form>

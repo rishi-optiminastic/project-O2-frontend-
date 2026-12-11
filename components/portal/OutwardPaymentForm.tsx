@@ -196,7 +196,7 @@ function PaymentFields({ initialVendorId, onDone }: { initialVendorId?: number; 
       )}
 
       {isVendor && (loading && !payables ? (
-        <p className="text-sm text-ink-40 sm:col-span-2">Loading the vendor&apos;s bills…</p>
+        <p className="text-sm text-ink-40 sm:col-span-2">Loading the vendor&apos;s invoices…</p>
       ) : due.length === 0 ? (
         <p className="text-xs text-warning sm:col-span-2">
           ⚠ Nothing is due to {vendor?.business_name ?? "this vendor"}: every invoice is paid or already in a payout.
