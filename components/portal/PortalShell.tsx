@@ -23,7 +23,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Landmark,
-  Sparkles,
   Wallet,
 } from "lucide-react";
 import { useAuth, ROLE_LABELS } from "@/lib/auth";
@@ -44,7 +43,6 @@ const navGroups = [
       { href: "/portal/invoices", label: "Invoices", icon: FileText },
       { href: "/portal/cash", label: "Cash", icon: Wallet },
       { href: "/portal/reports", label: "Reports", icon: FileBarChart },
-      { href: "/portal/assistant", label: "Ask O2", icon: Sparkles },
     ],
   },
   {
