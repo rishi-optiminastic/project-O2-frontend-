@@ -136,11 +136,16 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
     setReadCount((n) => n + 1);
     if (r.supplier_gstin) setGstin(r.supplier_gstin);
     if (r.gst_rate !== null) setGstRate(String(r.gst_rate));
-    if (r.project_id !== null) setProjectId(String(r.project_id));
+    // The project and services are chosen before the file: the reading only fills what is still empty,
+    // and a file that disagrees with the choice is caught by the check on save.
+    if (r.project_id !== null && !activeProject) setProjectId(String(r.project_id));
     const matched = r.lines.filter((l) => l.assignment_id !== null);
+    if (matched.length && picked.length === 0) setPicked(matched.map((l) => l.assignment_id as number));
     if (matched.length) {
-      setPicked(matched.map((l) => l.assignment_id as number));
-      setAmounts(Object.fromEntries(matched.map((l) => [l.assignment_id as number, String(l.amount)])));
+      setAmounts((all) => ({
+        ...Object.fromEntries(matched.map((l) => [l.assignment_id as number, String(l.amount)])),
+        ...Object.fromEntries(Object.entries(all).filter(([, v]) => v.trim() !== "")),
+      }));
     }
   }
   const amount = +lines.reduce((s, l) => s + l.amount, 0).toFixed(2);
@@ -248,41 +253,6 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
       }}
       className="grid grid-cols-1 gap-4 sm:grid-cols-2"
     >
-      <BillFilePicker vendorId={vendor.id} file={file} onFile={pickFile} onRead={applyReading} />
-
-      {/* Supplier on the bill: the GSTIN is checked with the GST registry and refreshes the name and address.
-          Remounted after a bill is read, so the values read become the defaults. */}
-      <Fragment key={readCount}>
-      <GstField label="GSTIN number" defaultValue={reading?.supplier_gstin ?? vendor.gst_number} required overwrite />
-      <Field label="COI">
-        <input name="coi" {...FIELD_RULES.cin} defaultValue={vendor.coi ?? ""} placeholder="CIN or LLPIN" className={`${inputClass} font-mono`} />
-      </Field>
-      <div className="sm:col-span-2">
-        <Field label="Business name">
-          <input name="business_name" required maxLength={NAME_MAX} defaultValue={reading?.supplier_name ?? vendor.business_name} className={inputClass} />
-        </Field>
-      </div>
-      <div className="sm:col-span-2">
-        <Field label="Address">
-          <textarea
-            name="address"
-            required
-            rows={2}
-            maxLength={TEXT_MAX}
-            defaultValue={reading?.supplier_address ?? vendor.address ?? ""}
-            placeholder="Filled from the GSTIN when verified"
-            className={`${inputClass} h-auto py-2.5`}
-          />
-        </Field>
-      </div>
-
-      <Field label="Invoice number">
-        <input name="invoice_number" required {...FIELD_RULES.invoiceNumber} defaultValue={reading?.invoice_number ?? ""} className={inputClass} />
-      </Field>
-      <Field label="Invoice date">
-        <input name="invoice_date" {...pastDateRule()} required defaultValue={reading?.invoice_date ?? indiaToday()} className={inputClass} />
-      </Field>
-      </Fragment>
       <div className="sm:col-span-2">
       <Field label="Project">
         <Select
@@ -324,6 +294,43 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
           ))}
         </fieldset>
       )}
+
+      {/* Upload the invoice once the project and services are chosen; it is read and checked against them. */}
+      <BillFilePicker vendorId={vendor.id} file={file} onFile={pickFile} onRead={applyReading} />
+
+      {/* Supplier on the bill: the GSTIN is checked with the GST registry and refreshes the name and address.
+          Remounted after a bill is read, so the values read become the defaults. */}
+      <Fragment key={readCount}>
+      <GstField label="GSTIN number" defaultValue={reading?.supplier_gstin ?? vendor.gst_number} required overwrite />
+      <Field label="COI">
+        <input name="coi" {...FIELD_RULES.cin} defaultValue={vendor.coi ?? ""} placeholder="CIN or LLPIN" className={`${inputClass} font-mono`} />
+      </Field>
+      <div className="sm:col-span-2">
+        <Field label="Business name">
+          <input name="business_name" required maxLength={NAME_MAX} defaultValue={reading?.supplier_name ?? vendor.business_name} className={inputClass} />
+        </Field>
+      </div>
+      <div className="sm:col-span-2">
+        <Field label="Address">
+          <textarea
+            name="address"
+            required
+            rows={2}
+            maxLength={TEXT_MAX}
+            defaultValue={reading?.supplier_address ?? vendor.address ?? ""}
+            placeholder="Filled from the GSTIN when verified"
+            className={`${inputClass} h-auto py-2.5`}
+          />
+        </Field>
+      </div>
+
+      <Field label="Invoice number">
+        <input name="invoice_number" required {...FIELD_RULES.invoiceNumber} defaultValue={reading?.invoice_number ?? ""} className={inputClass} />
+      </Field>
+      <Field label="Invoice date">
+        <input name="invoice_date" {...pastDateRule()} required defaultValue={reading?.invoice_date ?? indiaToday()} className={inputClass} />
+      </Field>
+      </Fragment>
 
       <Field label="GST rate">
         <Select value={gstRate} onValueChange={setGstRate} options={GST_RATE_OPTIONS} />
