@@ -29,6 +29,7 @@ type MapRow = {
 };
 
 const NONE = "none";
+const PERCENT = 100;
 const num = (v: string) => (v.trim() === "" ? 0 : Number(v));
 let seq = 0;
 const newKey = () => `row-${++seq}`;
@@ -125,7 +126,19 @@ export function AssignVendorsPanel({
   const overBudget = budgetValue > 0 && committed > budgetValue + 0.005 && committed > project.committed_cost + 0.005;
 
   function update(key: string, change: Partial<MapRow>) {
-    setRows((all) => all.map((r) => (r.key === key ? { ...r, ...change } : r)));
+    setRows((all) => all.map((r) => (r.key === key ? { ...r, ...change, ...flowCostPrefill(all, r, change) } : r)));
+  }
+
+  // A vendor in the cash settlement flow is paid its share (e.g. 99%) of what the client pays,
+  // so its cost starts at share x contract value. Finance can still change it. Only the vendor's
+  // first costed row is prefilled: with several services the split is Finance's call.
+  function flowCostPrefill(all: MapRow[], row: MapRow, change: Partial<MapRow>): Partial<MapRow> {
+    const vendorId = change.vendor_id;
+    if (!vendorId || vendorId === row.vendor_id || row.cost.trim() !== "") return {};
+    const rate = vendors?.find((v) => String(v.id) === vendorId)?.bill_share_rate;
+    if (rate == null || project.contract_value <= 0) return {};
+    if (all.some((r) => r.key !== row.key && r.vendor_id === vendorId && r.cost.trim() !== "")) return {};
+    return { cost: ((project.contract_value * rate) / PERCENT).toFixed(2) };
   }
   function removeRow(key: string) {
     setRows((all) => {
