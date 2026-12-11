@@ -64,7 +64,22 @@ export function CashForm({
     for (const c of codes ?? []) if (!seen.has(c.vendor_id)) seen.set(c.vendor_id, c.vendor_name);
     return [...seen].map(([id, name]) => ({ value: String(id), label: name })).sort((a, b) => a.label.localeCompare(b.label));
   }, [codes]);
-  const shownCodes = isIn ? (vendorId ? (codes ?? []).filter((c) => String(c.vendor_id) === vendorId) : []) : codes;
+  const [projectId, setProjectId] = useState("");
+  const vendorCodes = useMemo(
+    () => (vendorId ? (codes ?? []).filter((c) => String(c.vendor_id) === vendorId) : []),
+    [codes, vendorId],
+  );
+  // Projects the chosen vendor has UPS codes on, for a receipt.
+  const projects = useMemo(() => {
+    const seen = new Map<number, string>();
+    for (const c of vendorCodes) if (!seen.has(c.project_id)) seen.set(c.project_id, `${c.project_code} · ${c.project_title}`);
+    return [...seen].map(([id, label]) => ({ value: String(id), label })).sort((a, b) => a.label.localeCompare(b.label));
+  }, [vendorCodes]);
+  // The project in use: the one chosen, else the one a replaced receipt was on, else the only one there is.
+  const replacedProject = chosen.length ? (codes ?? []).find((c) => c.id === chosen[0])?.project_id : undefined;
+  const activeProject =
+    projectId || (replacedProject !== undefined ? String(replacedProject) : projects.length === 1 ? projects[0].value : "");
+  const shownCodes = isIn ? vendorCodes.filter((c) => String(c.project_id) === activeProject) : codes;
   const activeAgents = (agents ?? []).filter((a) => a.is_active);
   const agent = activeAgents.find((a) => String(a.id) === agentId);
 
@@ -81,13 +96,14 @@ export function CashForm({
     return code !== undefined && usedBy(code, share) > leftOn(code, direction) + PAISA_TOLERANCE;
   });
   const over = overIndex >= 0 ? byId.get(chosen[overIndex]) : undefined;
-  const ready = value > 0 && chosen.length > 0 && agentId !== "" && (!isIn || vendorId !== "") && !over && !saving;
+  const ready = value > 0 && chosen.length > 0 && agentId !== "" && (!isIn || (vendorId !== "" && activeProject !== "")) && !over && !saving;
 
   function reset() {
     setDate(indiaToday());
     setAmount("");
     setAgentId("");
     setVendorId("");
+    setProjectId("");
     setChosen([]);
     setNote("");
     setError(null);
@@ -95,7 +111,13 @@ export function CashForm({
 
   function chooseVendor(id: string) {
     setVendorId(id);
+    setProjectId("");
     setChosen([]); // codes belong to one vendor
+  }
+
+  function chooseProject(id: string) {
+    setProjectId(id);
+    setChosen([]); // codes belong to one project
   }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -161,6 +183,13 @@ export function CashForm({
         ) : (
           <div className="hidden sm:block" aria-hidden />
         )}
+        {isIn && vendorId && (
+          <div className="sm:col-span-2">
+            <Field label="Project">
+              <Select value={activeProject} onValueChange={chooseProject} placeholder="Choose the project" options={projects} />
+            </Field>
+          </div>
+        )}
         <Field label="Amount (₹)">
           <input {...NUMBER_RULES.money} required value={amount} onChange={(e) => setAmount(e.target.value)} className={inputClass} />
         </Field>
@@ -169,8 +198,10 @@ export function CashForm({
         </Field>
 
         <div className="sm:col-span-2">
-          {isIn && !vendorId ? (
-            <p className="rounded-lg border border-dashed border-line px-3 py-3 text-sm text-ink-40">Choose the vendor to see their UPS codes.</p>
+          {isIn && (!vendorId || !activeProject) ? (
+            <p className="rounded-lg border border-dashed border-line px-3 py-3 text-sm text-ink-40">
+              {vendorId ? "Choose the project to see its UPS codes." : "Choose the vendor to see their UPS codes."}
+            </p>
           ) : (
             <UpsPicker codes={shownCodes} direction={direction} chosen={chosen} onChange={setChosen} />
           )}
