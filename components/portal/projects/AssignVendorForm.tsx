@@ -30,6 +30,7 @@ type MapRow = {
 
 const NONE = "none";
 const PERCENT = 100;
+const PAISA = 0.005;
 const num = (v: string) => (v.trim() === "" ? 0 : Number(v));
 let seq = 0;
 const newKey = () => `row-${++seq}`;
@@ -107,6 +108,8 @@ export function AssignVendorsPanel({
   const [rows, setRows] = useState<MapRow[]>(() => rowsFrom(project, canEditGroup));
   const [description, setDescription] = useState(project.description ?? "");
   const [budget, setBudget] = useState(project.budget ? String(project.budget) : "");
+  // Set when the budget was raised automatically to cover a cash-flow vendor's cost.
+  const [budgetNote, setBudgetNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // After saving: the project as saved, to show the UPS codes it now has.
@@ -126,7 +129,24 @@ export function AssignVendorsPanel({
   const overBudget = budgetValue > 0 && committed > budgetValue + 0.005 && committed > project.committed_cost + 0.005;
 
   function update(key: string, change: Partial<MapRow>) {
-    setRows((all) => all.map((r) => (r.key === key ? { ...r, ...change, ...flowCostPrefill(all, r, change) } : r)));
+    const row = rows.find((r) => r.key === key);
+    if (!row) return;
+    const prefill = flowCostPrefill(rows, row, change);
+    const next = rows.map((r) => (r.key === key ? { ...r, ...change, ...prefill } : r));
+    setRows(next);
+    if (prefill.cost) raiseBudgetToCover(next);
+  }
+
+  // A cash-flow vendor's prefilled cost (its bill share of the contract value) can pass the default
+  // 90% budget. Raise the budget to cover the costs, never past the contract value, and say so.
+  function raiseBudgetToCover(next: MapRow[]) {
+    const current = num(budget);
+    const total = next.filter((r) => r.vendor_id).reduce((s, r) => s + num(r.cost), 0);
+    if (current <= 0 || total <= current + PAISA) return;
+    const raised = project.contract_value > 0 ? Math.min(total, project.contract_value) : total;
+    if (raised <= current + PAISA) return;
+    setBudget(raised.toFixed(2));
+    setBudgetNote(`Vendor budget raised from ${formatINR(current)} to ${formatINR(raised)} to cover a cash-flow vendor's cost. You can change it.`);
   }
 
   // A vendor in the cash settlement flow is paid its share (e.g. 99%) of what the client pays,
@@ -219,7 +239,16 @@ export function AssignVendorsPanel({
         </Field>
       </div>
       <Field label="Vendor budget (₹)">
-        <input {...NUMBER_RULES.money} value={budget} onChange={(e) => setBudget(e.target.value)} className={inputClass} />
+        <input
+          {...NUMBER_RULES.money}
+          value={budget}
+          onChange={(e) => {
+            setBudget(e.target.value);
+            setBudgetNote(null);
+          }}
+          className={inputClass}
+        />
+        {budgetNote && <p className="mt-1.5 text-xs text-secondary">{budgetNote}</p>}
       </Field>
 
       {overBudget && (
