@@ -156,9 +156,9 @@ export function VendorInvoicesTab() {
 
 /** Payout statuses (ApprovalStatus in the backend) once the money has gone out, or the request was turned down. */
 const PAID = ["Payment Released", "Payment Verified"];
-const REJECTED = ["CFO Rejected", "CEO Rejected"];
+const REJECTED = ["Head of Finance Rejected", "CFO Rejected", "CEO Rejected"];
 
-/** Vendor Invoice > Receipts: money paid out to vendors (payouts after CFO and CEO approval). */
+/** Vendor Invoice > Receipts: money paid out to vendors (payouts after their approval stages). */
 export function VendorPaymentsTab() {
   const router = useRouter();
   const [month] = useMonth();
@@ -175,7 +175,7 @@ export function VendorPaymentsTab() {
     <div className="flex flex-col gap-8">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="Paid to vendors" tone="success" value={loading ? "—" : formatINR(sum(released))} sub={`${released.length} payment${released.length === 1 ? "" : "s"} released`} />
-        <MetricCard label="Awaiting approval" tone={inProgress.length ? "warning" : "success"} value={loading ? "—" : formatINR(sum(inProgress))} sub={`${inProgress.length} in CFO / CEO approval`} />
+        <MetricCard label="Awaiting approval" tone={inProgress.length ? "warning" : "success"} value={loading ? "—" : formatINR(sum(inProgress))} sub={`${inProgress.length} in approval`} />
         <MetricCard label="TDS withheld" tone="info" value={loading ? "—" : formatINR(released.reduce((s, p) => s + p.tax_deductions, 0))} sub="On released payments" />
         <MetricCard label="Payouts this month" tone="info" value={loading ? "—" : String(list.length)} sub="Every status" />
       </div>

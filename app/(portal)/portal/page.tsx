@@ -12,7 +12,7 @@ import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
 import { formatINR } from "@/lib/utils";
 import { fadeUp, stagger } from "@/lib/motion";
-import type { DashboardSummary, CashflowPoint, ProfitOverview } from "@/lib/api";
+import type { DashboardSummary, CashflowPoint, ProfitOverview, Role } from "@/lib/api";
 import { taxSplit } from "@/lib/invoice";
 import { PROFIT_ROLES, ProfitAlerts, rateText } from "@/components/portal/profit/ProfitAlerts";
 import { MonthFilter } from "@/components/portal/MonthFilter";
@@ -21,6 +21,13 @@ import { useMonth, withMonth } from "@/lib/month";
 const item = fadeUp;
 
 const RANGES = ["Weekly", "Monthly", "Yearly"] as const;
+
+/** The payout status that waits on each approver's stage (ApprovalStatus in the backend). */
+const STAGE_STATUS_BY_ROLE: Partial<Record<Role, string>> = {
+  FINANCE_MANAGER: "Submitted for Head of Finance Approval",
+  CFO: "Submitted for CFO Approval",
+  ADMIN_CEO: "Submitted for CEO Approval",
+};
 type Range = (typeof RANGES)[number];
 
 export default function DashboardPage() {
@@ -36,23 +43,19 @@ export default function DashboardPage() {
   // Real received-revenue series for the selected range (buckets actual payments).
   const { data: revenue } = useApi<CashflowPoint[]>(`/dashboard/revenue?range=${range.toLowerCase()}`);
 
-  // Role-specific approval widget: the CEO sees what awaits their sign-off,
-  // the Manager sees what awaits a payment reference ID.
+  // Role-specific approval widget: each approver sees the payouts waiting on their stage;
+  // the Manager (Head of Finance) also sees payouts ready to be marked paid.
   const queue = data?.approvals_queue ?? [];
-  const approvalView =
-    user?.role === "ADMIN_CEO"
-      ? {
-          title: "Pending your approval",
-          items: queue.filter((a) => a.status === "Submitted for CEO Approval"),
-          empty: "No requests awaiting your approval.",
-        }
-      : user?.role === "FINANCE_MANAGER"
-        ? {
-            title: "Pending payment reference",
-            items: queue.filter((a) => a.status === "Payment Ready"),
-            empty: "No payments awaiting a reference ID.",
-          }
-        : { title: "Payment approvals", items: queue, empty: "Nothing pending." };
+  const myStage = user ? STAGE_STATUS_BY_ROLE[user.role] : undefined;
+  const approvalView = myStage
+    ? {
+        title: "Pending your action",
+        items: queue.filter(
+          (a) => a.status === myStage || (user?.role === "FINANCE_MANAGER" && a.status === "Payment Ready"),
+        ),
+        empty: "Nothing awaiting you.",
+      }
+    : { title: "Payment approvals", items: queue, empty: "Nothing pending." };
 
   const series = useMemo(() => revenue ?? [], [revenue]);
   const totalRevenue = useMemo(() => series.reduce((s, d) => s + d.value, 0), [series]);
@@ -97,7 +100,7 @@ export default function DashboardPage() {
             label="PENDING APPROVALS"
             tone={data?.pending_approvals ? "warning" : "success"}
             value={loading ? "—" : <AnimatedNumber value={data?.pending_approvals ?? 0} />}
-            sub="Awaiting CEO sign-off"
+            sub="Awaiting sign-off or payment"
           />
           <MetricCard
             label="GST PAYABLE"

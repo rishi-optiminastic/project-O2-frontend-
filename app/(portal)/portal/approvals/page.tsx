@@ -8,7 +8,7 @@ export default function ApprovalsPage() {
     <PortalShell>
       <PayoutPanel
         title="Payment Approvals"
-        description="CEO sign-off, then the Manager records the payment reference to complete it."
+        description="Head of Finance, then CFO, then CEO from Rs 10 lakh. Then the payment is marked paid."
       />
     </PortalShell>
   );

@@ -7,17 +7,17 @@ import { Modal } from "@/components/portal/Modal";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
-import { api, ApiError, type Approval } from "@/lib/api";
+import { api, ApiError, type Approval, type ApprovalStage } from "@/lib/api";
 import { formatINR, formatDate } from "@/lib/utils";
-import { FIELD_RULES, TEXT_MAX, matchesRule } from "@/lib/validation";
+import { TEXT_MAX } from "@/lib/validation";
 import { MonthFilter } from "@/components/portal/MonthFilter";
 import { useMonth, withMonth } from "@/lib/month";
 import { PORTAL_EVENTS, usePortalEvent } from "@/lib/events";
 import { OutwardPaymentForm } from "@/components/portal/OutwardPaymentForm";
 
 /**
- * The full payout / payment-approval flow — list, create, CEO sign-off, and
- * the Manager's payment-reference release. Self-contained so it can power both
+ * The full payout / payment-approval flow - list, create, staged sign-off
+ * (Head of Finance, CFO, and the CEO from Rs 10 lakh), and the Manager's release. Self-contained so it can power both
  * the standalone /portal/approvals page and the Invoices "Payout" tab.
  *
  * Pass `title`/`description` to render a PageHeading (standalone page); omit
@@ -91,17 +91,16 @@ export function PayoutPanel({ title, description }: { title?: string; descriptio
   );
 }
 
-/** Raise an outgoing payment for CEO sign-off: against vendor bills, or to another payee. */
+/** Raise an outgoing payment for sign-off: against vendor bills, or to another payee. */
 export function CreateApproval({ open, onOpenChange, vendorId }: { open: boolean; onOpenChange: (v: boolean) => void; vendorId?: number }) {
   return <OutwardPaymentForm open={open} onOpenChange={onOpenChange} vendorId={vendorId} />;
 }
 
 function ApprovalDetail({ approval, onClose, onChanged }: { approval: Approval; onClose: () => void; onChanged: () => void }) {
-  const { hasRole } = useAuth();
+  const { user, hasRole } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [comment, setComment] = useState("");
-  const [reference, setReference] = useState("");
 
   async function act(path: string, body?: unknown) {
     setBusy(true);
@@ -109,7 +108,6 @@ function ApprovalDetail({ approval, onClose, onChanged }: { approval: Approval; 
     try {
       await api.post(`/approvals/${approval.id}/${path}`, body);
       setComment("");
-      setReference("");
       onChanged();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Action failed");
@@ -119,9 +117,14 @@ function ApprovalDetail({ approval, onClose, onChanged }: { approval: Approval; 
   }
 
   const s = approval.status;
-  const showSubmit = s === "Draft" || s === "CEO Rejected";
-  const showCeo = s === "Submitted for CEO Approval" && hasRole("ADMIN_CEO");
-  // After CEO approval the Manager (or CFO/CEO) records the payout reference to complete it.
+  const stages = approval.stages ?? [];
+  const waiting = stages.find((stage) => stage.state === "waiting");
+  // One person signs at most one stage of a payout.
+  const signedEarlier = !!user && stages.some((stage) => stage.state === "done" && stage.approver_id === user.id);
+  const isWaitingOnMyRole = !!waiting && user?.role === waiting.role;
+  const showDecision = isWaitingOnMyRole && !signedEarlier;
+  const showSubmit = s === "Draft" || REJECTED_STATUSES.includes(s);
+  // After the last stage the Manager (or CFO/CEO) marks the payout paid.
   const showRelease = s === "Payment Ready" && hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
 
   return (
@@ -152,10 +155,12 @@ function ApprovalDetail({ approval, onClose, onChanged }: { approval: Approval; 
           </div>
         )}
 
+        {stages.length > 0 && <StageChain stages={stages} />}
+
         {/* Actions */}
-        {showCeo && (
+        {showDecision && waiting && (
           <Panel className="!rounded-2xl">
-            <p className="mb-3 text-sm font-medium">CEO decision</p>
+            <p className="mb-3 text-sm font-medium">{waiting.label} decision</p>
             <textarea
               value={comment}
               onChange={(e) => setComment(e.target.value)}
@@ -165,41 +170,32 @@ function ApprovalDetail({ approval, onClose, onChanged }: { approval: Approval; 
               className={inputClass + " h-auto py-2.5"}
             />
             <div className="mt-3 flex gap-3">
-              <Button size="sm" magnetic={false} disabled={busy} onClick={() => act("ceo", { approve: true, comment })}>
+              <Button size="sm" magnetic={false} disabled={busy} onClick={() => act("decide", { approve: true, comment })}>
                 <Check className="h-4 w-4" /> Approve
               </Button>
-              <Button size="sm" variant="secondary" magnetic={false} disabled={busy || !comment.trim()} onClick={() => act("ceo", { approve: false, comment })}>
+              <Button size="sm" variant="secondary" magnetic={false} disabled={busy || !comment.trim()} onClick={() => act("decide", { approve: false, comment })}>
                 <X className="h-4 w-4" /> Reject
               </Button>
             </div>
           </Panel>
         )}
+        {isWaitingOnMyRole && signedEarlier && waiting && (
+          <p className="text-sm text-secondary">
+            You approved an earlier stage of this payout, so another {waiting.label} must approve this one.
+          </p>
+        )}
 
         {showSubmit && (
           <Button size="sm" magnetic={false} disabled={busy} onClick={() => act("submit")}>
-            Submit for CEO approval
+            Submit for approval
           </Button>
         )}
         {showRelease && (
           <Panel className="!rounded-2xl">
             <p className="text-sm font-medium">Complete payment</p>
-            <p className="mt-1 text-xs text-secondary">
-              Approved by the CEO. Make the payout, then enter its bank reference ID to mark it successful.
-            </p>
-            <input
-              value={reference}
-              onChange={(e) => setReference(e.target.value)}
-              placeholder="Payment reference / UTR (required)"
-              {...FIELD_RULES.bankReference}
-              className={inputClass + " mt-3"}
-            />
+            <p className="mt-1 text-xs text-secondary">Every approval stage is done. Make the payout, then mark it paid.</p>
             <div className="mt-3 flex justify-end">
-              <Button
-                size="sm"
-                magnetic={false}
-                disabled={busy || !matchesRule(FIELD_RULES.bankReference, reference)}
-                onClick={() => act("release", { payment_reference: reference.trim() })}
-              >
+              <Button size="sm" magnetic={false} disabled={busy} onClick={() => act("release", {})}>
                 <Check className="h-4 w-4" /> Mark paid &amp; complete
               </Button>
             </div>
@@ -229,5 +225,46 @@ function ApprovalDetail({ approval, onClose, onChanged }: { approval: Approval; 
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** Payout statuses (ApprovalStatus in the backend) from which a payout can be submitted again. */
+const REJECTED_STATUSES = ["Head of Finance Rejected", "CFO Rejected", "CEO Rejected"];
+
+const STAGE_STATE_TEXT: Record<ApprovalStage["state"], string> = {
+  done: "done",
+  waiting: "waiting",
+  rejected: "rejected",
+  pending: "to come",
+};
+
+const STAGE_STATE_TONE: Record<ApprovalStage["state"], string> = {
+  done: "text-success",
+  waiting: "text-warning",
+  rejected: "text-danger",
+  pending: "text-ink-40",
+};
+
+/** The sign-off stages in order, e.g. "Head of Finance - done by X; CFO - waiting". */
+function StageChain({ stages }: { stages: ApprovalStage[] }) {
+  return (
+    <div>
+      <p className="mb-3 text-xs tracking-eyebrow text-secondary">Approval stages</p>
+      <ol className="flex flex-col gap-2">
+        {stages.map((stage, i) => (
+          <li key={stage.key} className="flex flex-wrap items-baseline gap-x-2 rounded-2xl border border-line bg-white/50 px-4 py-3 text-sm">
+            <span className="text-xs tabular-nums text-ink-40">{i + 1}.</span>
+            <span className="font-medium">{stage.label}</span>
+            <span className={STAGE_STATE_TONE[stage.state]}>
+              - {STAGE_STATE_TEXT[stage.state]}
+              {stage.state === "done" && stage.approver_name ? ` by ${stage.approver_name}` : ""}
+            </span>
+            {stage.state === "done" && stage.approved_at && (
+              <span className="text-xs text-ink-40">{formatDate(stage.approved_at)}</span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
