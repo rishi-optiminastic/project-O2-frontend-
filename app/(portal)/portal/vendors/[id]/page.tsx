@@ -278,13 +278,12 @@ export default function VendorDetailPage() {
                 )}
               </div>
               {vendor && vendor.services.length > 0 ? (
-                <PanelTable head={["Service", "SAC code", "Jobs on projects", "Status"]}>
+                <PanelTable head={["Service", "Jobs on projects", "Status"]}>
                   {vendor.services.map((s) => {
                     const jobs = assignments.filter((a) => a.service_id === s.id);
                     return (
                       <tr key={s.id} className="border-b border-line/60 last:border-0">
                         <td className="px-4 py-3 font-medium">{s.title}</td>
-                        <td className="px-4 py-3 font-mono text-xs text-secondary">{s.sac_code ?? "—"}</td>
                         <td className="px-4 py-3 text-secondary">
                           {jobs.length > 0 ? (
                             <span title={jobs.map((j) => j.code).join(", ")}>
