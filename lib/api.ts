@@ -613,6 +613,8 @@ export interface VendorAssignment {
   invoice_status: string;
   /** Released to the vendor against this code (after commission). */
   paid: number;
+  /** When the latest released or verified payout on this job was released; null if none. */
+  last_paid_at?: string | null;
 }
 
 /** A vendor bill and what is still owed on it: what an outward payment can pay. */
