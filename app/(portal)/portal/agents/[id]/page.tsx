@@ -26,6 +26,7 @@ import { formatINR, formatDate } from "@/lib/utils";
 import { api, ApiError, type Agent, type Client, type Invoice } from "@/lib/api";
 import { documentDate, invoiceTotals, taxSplit } from "@/lib/invoice";
 import { AgentRateBatchPanel } from "@/components/portal/agents/AgentRateBatchPanel";
+import { AgentProjects } from "@/components/portal/agents/AgentProjects";
 import { HISTORY_ROLES } from "@/lib/rbac";
 import { MonthFilter } from "@/components/portal/MonthFilter";
 import { useMonth, withMonth } from "@/lib/month";
@@ -154,6 +155,11 @@ export default function AgentDetailPage() {
           ) : (
             <Empty message="No clients linked to this agent yet." />
           )}
+        </motion.div>
+
+        {/* Projects of the agent's clients and invoices, with their services */}
+        <motion.div variants={fadeUp}>
+          <AgentProjects clientIds={clients.map((c) => c.id)} invoices={rows} />
         </motion.div>
 
         {/* Agent invoices */}
