@@ -10,16 +10,12 @@ import { useApi } from "@/lib/useApi";
 import { formatINR } from "@/lib/utils";
 import { NUMBER_RULES, TEXT_MAX, indiaToday } from "@/lib/validation";
 import { api, ApiError, type CashAgent, type CashEntry, type UpsCode } from "@/lib/api";
+import { CashBreakdown, grossFor, inFlow, leftOn } from "@/components/portal/cash/CashBreakdown";
 
 type Direction = "IN" | "OUT";
 
 /** Within half a paisa counts as the same amount (as the server checks). */
 const PAISA_TOLERANCE = 0.005;
-
-/** What is left of a UPS code's amount for cash in this direction. */
-function leftOn(code: UpsCode, direction: Direction): number {
-  return Math.max(code.agreed_cost - (direction === "IN" ? code.cash_received : code.cash_paid), 0);
-}
 
 /** The server's equal split, in paise: the first shares take any leftover paise. */
 function splitEqually(amount: number, count: number): number[] {
@@ -73,12 +69,16 @@ export function CashForm({
   const agent = activeAgents.find((a) => String(a.id) === agentId);
 
   const value = Number(amount) || 0;
+  const agentRate = agent?.commission_rate ?? 0;
   const byId = new Map((codes ?? []).map((c) => [c.id, c]));
+  const chosenCodes = chosen.map((id) => byId.get(id)).filter((c): c is UpsCode => c !== undefined);
   const shares = chosen.length && value > 0 ? splitEqually(value, chosen.length) : [];
-  // The first chosen code whose share takes it past its amount.
+  /** What a share takes off a code's left: the gross it stands for on a flow vendor's receipt, else the share. */
+  const usedBy = (code: UpsCode, share: number) => (isIn && inFlow(code) ? grossFor(share, agentRate) ?? Infinity : share);
+  // The first chosen code whose share takes it past what is left on it.
   const overIndex = shares.findIndex((share, i) => {
     const code = byId.get(chosen[i]);
-    return code !== undefined && share > leftOn(code, direction) + PAISA_TOLERANCE;
+    return code !== undefined && usedBy(code, share) > leftOn(code, direction) + PAISA_TOLERANCE;
   });
   const over = overIndex >= 0 ? byId.get(chosen[overIndex]) : undefined;
   const ready = value > 0 && chosen.length > 0 && agentId !== "" && (!isIn || vendorId !== "") && !over && !saving;
@@ -177,10 +177,17 @@ export function CashForm({
           {chosen.length > 0 && value > 0 && (
             <p className={`mt-2 text-xs ${over ? "text-danger" : "text-secondary"}`}>
               {over
-                ? `${over.code} has only ${formatINR(leftOn(over, direction))} left of its ${formatINR(over.agreed_cost)} amount. Lower the amount or choose more UPS codes.`
+                ? isIn && inFlow(over)
+                  ? `${over.code} can take only ${formatINR(leftOn(over, direction))} more gross: the vendor was paid ${formatINR(over.paid_to_vendor ?? 0)} and ${formatINR(over.gross_received ?? 0)} has come back. Lower the amount or choose more UPS codes.`
+                  : `${over.code} has only ${formatINR(leftOn(over, direction))} left of its ${formatINR(over.agreed_cost)} amount. Lower the amount or choose more UPS codes.`
                 : `Divided equally: ${formatINR(value / chosen.length)} on each of ${chosen.length} UPS code${chosen.length === 1 ? "" : "s"}.`}
-              {!over && agent && agent.commission_rate > 0 && ` ${agent.name}'s commission: ${formatINR((value * agent.commission_rate) / 100)}.`}
+              {!over && !isIn && agent && agent.commission_rate > 0 && ` ${agent.name}'s commission: ${formatINR((value * agent.commission_rate) / 100)}.`}
             </p>
+          )}
+          {isIn && chosenCodes.length > 0 && (
+            <div className="mt-3">
+              <CashBreakdown codes={chosenCodes} received={value} agentRate={agentRate} />
+            </div>
           )}
         </div>
 

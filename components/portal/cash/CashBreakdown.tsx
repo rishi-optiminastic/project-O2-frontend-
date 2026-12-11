@@ -1,0 +1,111 @@
+"use client";
+
+import { formatINR } from "@/lib/utils";
+import type { UpsCode } from "@/lib/api";
+
+const PERCENT = 100;
+
+/** True when the code's vendor is in the cash settlement flow (the API sends what it was paid). */
+export function inFlow(code: UpsCode): boolean {
+  return code.paid_to_vendor != null;
+}
+
+/**
+ * What the vendor handed over for ``received`` cash, once the agent kept its rate of the gross:
+ * received x 100 / (100 - rate), as the server works it out. Null when the rate leaves nothing.
+ */
+export function grossFor(received: number, agentRate: number): number | null {
+  if (agentRate >= PERCENT) return null;
+  return (received * PERCENT) / (PERCENT - agentRate);
+}
+
+/**
+ * What is left of a code for cash in a direction. For a flow vendor's receipt that is the gross
+ * the vendor can still hand back (paid to the vendor minus the gross already received); otherwise
+ * the code's amount minus the cash already carried that way.
+ */
+export function leftOn(code: UpsCode, direction: "IN" | "OUT"): number {
+  if (direction === "IN" && inFlow(code)) return Math.max((code.paid_to_vendor ?? 0) - (code.gross_received ?? 0), 0);
+  return Math.max(code.agreed_cost - (direction === "IN" ? code.cash_received : code.cash_paid), 0);
+}
+
+type Line = { label: string; value: number | null; sign?: "-" | "="; strong?: boolean };
+
+function Lines({ title, lines }: { title: string; lines: Line[] }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-xs tracking-eyebrow text-secondary">{title}</p>
+      <dl className="flex flex-col gap-0.5 text-sm">
+        {lines.map((l) => (
+          <div key={l.label} className={"flex items-baseline justify-between gap-4 " + (l.sign === "=" ? "border-t border-line pt-1" : "")}>
+            <dt className={l.strong ? "font-medium" : "text-secondary"}>
+              {l.sign && <span className="mr-1.5 inline-block w-3 text-ink-40">{l.sign === "-" ? "−" : "="}</span>}
+              {l.label}
+            </dt>
+            <dd className={"tabular-nums " + (l.strong ? "font-medium" : "")}>{l.value === null ? "-" : formatINR(l.value)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+/**
+ * The cash receipt formula, live as the form changes.
+ *
+ * A vendor in the cash settlement flow: paid to vendor, less the vendor's fee, is the gross it hands
+ * back; less the agent's commission on that gross is the net cash expected (the cash record). The
+ * amount typed is the cash that arrived, from which the gross and the agent's commission follow.
+ * Any other vendor: the amount, less the agent's commission at its rate, is the net.
+ */
+export function CashBreakdown({ codes, received, agentRate }: { codes: UpsCode[]; received: number; agentRate: number }) {
+  const flow = codes.length > 0 && codes.every(inFlow);
+  const rateText = `${agentRate}%`;
+
+  if (!flow) {
+    const commission = (received * agentRate) / PERCENT;
+    return (
+      <div className="rounded-lg border border-line bg-mist/40 p-3">
+        <Lines
+          title="Formula"
+          lines={[
+            { label: "Amount", value: received },
+            { label: `Agent commission (${rateText})`, value: commission, sign: "-" },
+            { label: "Net cash", value: received - commission, sign: "=", strong: true },
+          ]}
+        />
+      </div>
+    );
+  }
+
+  const paid = codes.reduce((s, c) => s + (c.paid_to_vendor ?? 0), 0);
+  const fee = codes.reduce((s, c) => s + ((c.paid_to_vendor ?? 0) * (c.cash_return_fee_rate ?? 0)) / PERCENT, 0);
+  const feeRates = [...new Set(codes.map((c) => c.cash_return_fee_rate ?? 0))];
+  const feeText = feeRates.length === 1 ? ` (${feeRates[0]}%)` : "";
+  const expectedGross = paid - fee;
+  const expectedCommission = (expectedGross * agentRate) / PERCENT;
+  const gross = grossFor(received, agentRate);
+
+  return (
+    <div className="grid grid-cols-1 gap-4 rounded-lg border border-line bg-mist/40 p-3 sm:grid-cols-2">
+      <Lines
+        title="Expected on these UPS codes"
+        lines={[
+          { label: "Paid to vendor", value: paid },
+          { label: `Vendor fee${feeText}`, value: fee, sign: "-" },
+          { label: "Gross to hand back", value: expectedGross, sign: "=" },
+          { label: `Agent commission (${rateText})`, value: expectedCommission, sign: "-" },
+          { label: "Net cash (cash record)", value: expectedGross - expectedCommission, sign: "=", strong: true },
+        ]}
+      />
+      <Lines
+        title="This receipt"
+        lines={[
+          { label: "Gross from vendor", value: gross },
+          { label: `Agent commission (${rateText})`, value: gross === null ? null : gross - received, sign: "-" },
+          { label: "Cash received (net)", value: received, sign: "=", strong: true },
+        ]}
+      />
+    </div>
+  );
+}

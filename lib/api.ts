@@ -1202,6 +1202,10 @@ export interface UpsCode {
   needs_reconciliation: boolean;
   /** Released payouts to the vendor on this code; only for vendors in the cash settlement flow. */
   paid_to_vendor?: number | null;
+  /** Flow vendors only: gross already handed back on this code; a receipt's gross may take it up to paid_to_vendor. */
+  gross_received?: number | null;
+  /** Flow vendors only: the percent of what it was paid that the vendor keeps. */
+  cash_return_fee_rate?: number | null;
 }
 
 /** Someone who carries cash. The built-in Group Co agent earns no commission. */
