@@ -766,6 +766,8 @@ export interface MouSent {
   to_email: string;
   cc: string[];
   emailed: boolean;
+  /** Not emailed because sending failed, though email is set up. */
+  failed?: boolean;
 }
 
 export interface WorkOrderSent {

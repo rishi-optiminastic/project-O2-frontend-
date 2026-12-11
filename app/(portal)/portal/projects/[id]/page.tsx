@@ -106,8 +106,9 @@ export default function ProjectDetailPage() {
     run("mou-email", async () => {
       const r = await api.post<MouSent>(`/projects/${id}/mou/send`);
       const copied = r.cc.length ? ` (copied to ${r.cc.join(", ")})` : "";
-      return r.emailed
-        ? `MOU emailed to ${r.to_email}${copied}.`
+      if (r.emailed) return `MOU emailed to ${r.to_email}${copied}.`;
+      return r.failed
+        ? `Sending the MOU to ${r.to_email} failed. Try again, or download it and send it yourself.`
         : `Email isn't set up, so nothing was sent. Download the MOU and send it to ${r.to_email} yourself.`;
     });
   }

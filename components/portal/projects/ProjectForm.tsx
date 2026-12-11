@@ -57,6 +57,22 @@ function defaultBudget(contractValue: string): string {
   return ((value * DEFAULT_VENDOR_BUDGET_PERCENT) / PERCENT).toFixed(2);
 }
 
+const PAISE_PER_RUPEE = 100;
+const toPaise = (rupees: number) => Math.round(rupees * PAISE_PER_RUPEE);
+
+/**
+ * Whether the form changes the budget or the contract value from the project as saved.
+ * A new project always counts as changed. The server checks the budget only on a change,
+ * so a project already over budget can still have its name or dates edited.
+ */
+function moneyChanged(form: FormState, project?: ProjectDetail): boolean {
+  if (!project) return true;
+  return (
+    toPaise(num(form.budget)) !== toPaise(project.budget) ||
+    toPaise(num(form.contract_value)) !== toPaise(project.contract_value)
+  );
+}
+
 /** The message when the vendor budget is more than a set contract value, else null. */
 function budgetOverContract(contractValue: string, budget: string): string | null {
   const contract = num(contractValue);
@@ -125,7 +141,7 @@ export function ProjectForm({
 
   const choices = serviceChoices(services, project);
   const chosen = choices.filter((s) => form.service_ids.includes(s.id));
-  const budgetError = budgetOverContract(form.contract_value, form.budget);
+  const budgetError = moneyChanged(form, project) ? budgetOverContract(form.contract_value, form.budget) : null;
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
