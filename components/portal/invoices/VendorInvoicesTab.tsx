@@ -15,6 +15,7 @@ import type { Approval, Project, Vendor, VendorInvoice } from "@/lib/api";
 import { useMonth, withMonth } from "@/lib/month";
 import { PORTAL_EVENTS, usePortalEvent } from "@/lib/events";
 import { BillPaidOn } from "@/components/portal/vendors/BillPaidOn";
+import { GstCheckBadge } from "@/components/portal/vendors/VendorInvoiceGstCheck";
 
 /** Vendor Invoice > Overview: every vendor bill for the month, with search, filters and recording a new one. */
 export function VendorInvoicesTab() {
@@ -115,7 +116,7 @@ export function VendorInvoicesTab() {
       {loading && !data ? (
         <Empty message="Loading vendor invoices…" />
       ) : rows.length > 0 ? (
-        <Table head={["Invoice", "Vendor", "Project", "UPS codes", "Date", "Amount", "GST", "TDS", "Commission", "Paid to vendor", "Status"]}>
+        <Table head={["Invoice", "Vendor", "Project", "UPS codes", "Date", "Amount", "GST", "TDS", "Commission", "Paid to vendor", "Status", "GST check"]}>
           {rows.map((i) => (
             <Row key={i.id} onClick={() => router.push(`/portal/vendors/${i.vendor_id}`)}>
               <Cell className="font-medium">{i.invoice_number}</Cell>
@@ -131,6 +132,9 @@ export function VendorInvoicesTab() {
               <Cell>
                 <StatusPill status={i.status} />
                 <BillPaidOn paidAt={i.last_paid_at} fullyPaid={i.status === "Fully Paid"} />
+              </Cell>
+              <Cell>
+                <GstCheckBadge invoice={i} />
               </Cell>
             </Row>
           ))}

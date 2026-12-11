@@ -33,6 +33,7 @@ import { PORTAL_EVENTS, usePortalEvent } from "@/lib/events";
 import { useMonth, withMonth } from "@/lib/month";
 import { BillPaidOn } from "@/components/portal/vendors/BillPaidOn";
 import { VendorPan } from "@/components/portal/vendors/VendorPan";
+import { VendorInvoiceGstCheck } from "@/components/portal/vendors/VendorInvoiceGstCheck";
 import { CashSettlementRates } from "@/components/portal/vendors/CashSettlementRates";
 import { HISTORY_ROLES } from "@/lib/rbac";
 
@@ -383,7 +384,7 @@ export default function VendorDetailPage() {
               <Empty message="No jobs yet. Assign this vendor from a project with Assign vendor; each service gets a UPS code." />
             )
           ) : invoices.length > 0 ? (
-            <Table head={["Invoice", "UPS codes", "Date", "Amount", "TDS", "Net payable", "Commission", "Paid to vendor", "Status", "File"]}>
+            <Table head={["Invoice", "UPS codes", "Date", "Amount", "TDS", "Net payable", "Commission", "Paid to vendor", "Status", "GST check", "File"]}>
               {invoices.map((inv) => (
                 <Row key={inv.id}>
                   <Cell className="font-medium">{inv.invoice_number}</Cell>
@@ -400,6 +401,9 @@ export default function VendorDetailPage() {
                   <Cell>
                     <StatusPill status={inv.status} />
                     <BillPaidOn paidAt={inv.last_paid_at} fullyPaid={inv.status === "Fully Paid"} />
+                  </Cell>
+                  <Cell>
+                    <VendorInvoiceGstCheck invoice={inv} canCheck={canAddInvoice} onChecked={() => refetchInvoices()} />
                   </Cell>
                   <Cell>
                     {inv.document_name ? (

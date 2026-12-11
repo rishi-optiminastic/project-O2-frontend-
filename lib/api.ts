@@ -776,6 +776,9 @@ export interface WorkOrderSent {
   emailed: boolean;
 }
 
+/** The vendor GST check on a bill. A warning never stops the bill being saved. */
+export type GstCheckStatus = "ok" | "warning" | "unavailable";
+
 export interface VendorInvoice {
   id: number;
   vendor_id: number;
@@ -790,6 +793,10 @@ export interface VendorInvoice {
   sgst: number | null;
   igst: number | null;
   vendor_gstin: string | null;
+  /** The GST check on vendor_gstin: active on the invoice date and returns filed. Null when not checked. */
+  gst_check_status?: GstCheckStatus | null;
+  gst_check_message?: string | null;
+  gst_checked_at?: string | null;
   tds_section: string | null;
   tds_rate: number;
   tds_amount: number;
