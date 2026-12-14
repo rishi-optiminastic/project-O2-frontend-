@@ -1,3 +1,5 @@
+import type { FormEvent } from "react";
+
 /**
  * Finance input rules for form fields, mirroring the API (backend app/schemas/fields.py).
  * The browser catches typos as people type; the API still enforces every rule.
@@ -64,17 +66,45 @@ export function matchesRule(rule: TextRule, value: string): boolean {
   return new RegExp(`^(?:${rule.pattern})$`, "u").test(value.trim());
 }
 
-type NumberRule = { type: "number"; step: string; min: string; max: string; inputMode: "decimal" };
+type NumberRule = {
+  type: "number";
+  step: string;
+  min: string;
+  max: string;
+  inputMode: "decimal";
+  onInput?: (e: FormEvent<HTMLInputElement>) => void;
+};
 
 function number(min: number, max: number): NumberRule {
   return { type: "number", step: "0.01", min: String(min), max: String(max), inputMode: "decimal" };
 }
 
+/** Rupees and paise as typed: at most 2 digits after the point, so 23.90 is fine and 566.900 is not. */
+const PAISE_AS_TYPED = /^\d*(?:\.\d{0,2})?$/;
+export const PAISE_MESSAGE = "Amounts can have at most 2 decimal places, e.g. 23.90";
+
+/** True when an amount, as typed, has no more than 2 decimal places. */
+export function hasPaiseOnly(value: string): boolean {
+  return PAISE_AS_TYPED.test(value.trim());
+}
+
+// The browser accepts 566.900 for step 0.01 (it is 566.9), so check the digits as typed.
+function limitToPaise(e: FormEvent<HTMLInputElement>) {
+  const input = e.currentTarget;
+  const ok = hasPaiseOnly(input.value);
+  input.setCustomValidity(ok ? "" : PAISE_MESSAGE);
+  if (!ok) input.reportValidity();
+}
+
+function amount(min: number, max: number): NumberRule {
+  return { ...number(min, max), onInput: limitToPaise };
+}
+
 export const NUMBER_RULES = {
   /** Zero or more rupees, in paise. */
-  money: number(0, MAX_AMOUNT),
+  money: amount(0, MAX_AMOUNT),
   /** More than zero rupees. */
-  positiveMoney: number(0.01, MAX_AMOUNT),
+  positiveMoney: amount(0.01, MAX_AMOUNT),
   percent: number(0, 100),
   tdsRate: number(0, MAX_TDS_RATE),
 } satisfies Record<string, NumberRule>;
