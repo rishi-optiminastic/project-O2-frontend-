@@ -6,11 +6,13 @@ import { Field, inputClass } from "@/components/portal/ui";
 import { correctCashReceipt, formatDecimal, type CashEntry } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import { fromMicro, toMicro } from "@/lib/decimal";
+import { NUMBER_RULES } from "@/lib/validation";
 
 /** Exact rupees to six decimals, so a one-millionth difference is visible. */
 const rupees = (micro: bigint) => `₹${fromMicro(micro)}`;
 
-const DECIMAL_INPUT = { type: "number", step: "0.000001", min: 0, inputMode: "decimal" } as const;
+// Rupees and paise, like every amount typed in O2.
+const DECIMAL_INPUT = NUMBER_RULES.money;
 
 /**
  * Correct an older receipt that has no gross amount: what the vendor handed over, and the cash
