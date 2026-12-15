@@ -402,7 +402,7 @@ export default function VendorDetailPage() {
                   <Cell className="tabular-nums text-ink-40">{formatINR(inv.tds_amount)}</Cell>
                   <Cell className="tabular-nums text-secondary">{formatINR(inv.net_payable)}</Cell>
                   <Cell className="tabular-nums text-ink-40">
-                    {inv.commission_amount > 0 ? `- ${formatINR(inv.commission_amount)}` : "-"}
+                    {inv.commission_amount > 0 ? formatINR(inv.commission_amount) : "-"}
                     {inv.commission_rate > 0 && <span className="block text-xs">{inv.commission_rate}%</span>}
                   </Cell>
                   <Cell className="tabular-nums font-medium">{formatINR(inv.amount_payable)}</Cell>

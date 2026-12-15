@@ -17,7 +17,7 @@ import { invoiceMismatches } from "@/components/portal/vendors/invoiceMatch";
  * Record a vendor's bill against the vendor's UPS codes (unique project service codes).
  * A bill covers one project; it charges one or more of the vendor's codes there, and its
  * amount is the sum of those lines. GST comes from the rate, TDS from the section, and
- * Optiminastic's commission is kept back from what the vendor is paid. The vendor's own
+ * Optiminastic's commission is recorded but not kept back: the vendor is paid the net payable. The vendor's own
  * invoice file can be picked first: it is read by the AI model and fills the form, and it is
  * attached to the bill on save. Services are ticked; a ticked one starts at what is left to bill
  * on it. IGST follows the supplier's GSTIN. The preview uses the same arithmetic as the server.
@@ -163,7 +163,6 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
   const tds = +((amount * tdsRate) / 100).toFixed(2);
   const net = +(amount + gst - tds).toFixed(2);
   const commission = +((amount * commissionRate) / 100).toFixed(2);
-  const afterCommission = +(net - commission).toFixed(2);
 
   /** What stops the invoice from being saved, in the order the person works. */
   function problem(): string | null {
@@ -333,8 +332,8 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
           <Summary label="Amount" value={formatINR(amount)} />
           <Summary label={`${interstate ? "IGST" : "CGST + SGST"} at ${gstRate}%`} value={formatINR(gst)} />
           <Summary label={`TDS at ${tdsRate}%`} value={formatINR(tds)} />
-          <Summary label={`Commission at ${commissionRate}%`} value={`- ${formatINR(commission)}`} />
-          <Summary label="Paid to vendor" value={formatINR(afterCommission)} strong danger={afterCommission < 0} />
+          <Summary label={`Commission at ${commissionRate}% (recorded)`} value={formatINR(commission)} />
+          <Summary label="Paid to vendor (net payable)" value={formatINR(net)} strong />
         </div>
       )}
 
@@ -369,11 +368,11 @@ const UNREAD: BillReading = {
   notes: [],
 };
 
-function Summary({ label, value, strong, danger }: { label: string; value: string; strong?: boolean; danger?: boolean }) {
+function Summary({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div>
       <p className="text-xs text-ink-40">{label}</p>
-      <p className={`mt-1 tabular-nums ${strong ? "font-semibold" : "font-medium"} ${danger ? "text-danger" : ""}`}>{value}</p>
+      <p className={`mt-1 tabular-nums ${strong ? "font-semibold" : "font-medium"}`}>{value}</p>
     </div>
   );
 }
