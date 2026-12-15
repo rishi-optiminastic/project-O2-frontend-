@@ -12,7 +12,7 @@ import { emitPortalEvent, PORTAL_EVENTS } from "@/lib/events";
 import { api, ApiError, type Client, type CompanyBank, type Invoice } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { FIELD_RULES, NUMBER_RULES, indiaToday, pastDateRule } from "@/lib/validation";
-import { RECEIPT_TOLERANCE, cashToClear, oldestFirst, splitAcrossServices, splitGst, tdsStillExpected } from "@/lib/receipts";
+import { RECEIPT_TOLERANCE, cashToClear, gstInReceipt, oldestFirst, splitAcrossServices, splitGst, tdsStillExpected } from "@/lib/receipts";
 
 const CLOSED_STATUSES = ["Cancelled", "Fully Paid"];
 
@@ -150,7 +150,8 @@ function ReceiptForm({ invoices, onDone }: { invoices: Invoice[]; onDone: () => 
   const fullCash = paise(invoices.reduce((sum, inv) => sum + cashToClear(inv), 0));
   const [total, setTotal] = useState(amountText(fullCash));
   const [shares, setShares] = useState<Record<number, string>>(() => sharesFor(fullCash, invoices));
-  const [gstInput, setGstInput] = useState("0");
+  // The GST component is worked out from each invoice's GST, until the user types their own.
+  const [gstTyped, setGstTyped] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const { data: banks } = useApi<CompanyBank[]>("/banks");
@@ -162,6 +163,8 @@ function ReceiptForm({ invoices, onDone }: { invoices: Invoice[]; onDone: () => 
   const totalAmount = toNumber(total);
   const allocated = paise(invoices.reduce((sum, inv) => sum + toNumber(shares[inv.id]), 0));
   const unallocated = paise(totalAmount - allocated);
+  const gstAuto = invoices.map((inv) => gstInReceipt(inv, toNumber(shares[inv.id])));
+  const gstInput = gstTyped ?? amountText(paise(gstAuto.reduce((sum, g) => sum + g, 0)));
   // The receipt cannot be older than the newest invoice it pays.
   const earliestDate = invoices.map((i) => i.invoice_date ?? "").sort().at(-1) || undefined;
 
@@ -197,7 +200,10 @@ function ReceiptForm({ invoices, onDone }: { invoices: Invoice[]; onDone: () => 
     const fd = new FormData(e.currentTarget);
     const paying = invoices.filter((inv) => toNumber(shares[inv.id]) > 0);
     const amounts = paying.map((inv) => toNumber(shares[inv.id]));
-    const gstShares = splitGst(toNumber(gstInput), amounts);
+    const gstShares =
+      gstTyped === null
+        ? paying.map((inv) => gstAuto[invoices.indexOf(inv)])
+        : splitGst(toNumber(gstTyped), amounts);
     setSaving(true);
     setError(null);
     try {
@@ -258,7 +264,12 @@ function ReceiptForm({ invoices, onDone }: { invoices: Invoice[]; onDone: () => 
         <input name="bank_reference" {...FIELD_RULES.bankReference} placeholder="UTR or cheque number" className={inputClass} />
       </Field>
       <Field label="GST component (₹)">
-        <input {...NUMBER_RULES.money} value={gstInput} onChange={(e) => setGstInput(e.target.value)} className={inputClass} />
+        <input {...NUMBER_RULES.money} value={gstInput} onChange={(e) => setGstTyped(e.target.value)} className={inputClass} />
+        <span className="mt-1.5 block text-xs text-ink-40">
+          {gstTyped === null ? "Worked out from the invoice's GST. You can change it." : (
+            <button type="button" className="underline" onClick={() => setGstTyped(null)}>{"Use the invoice's GST again"}</button>
+          )}
+        </span>
       </Field>
       <ReceiptHint invoices={invoices} />
       {error && (
@@ -338,7 +349,7 @@ function ReceiptHint({ invoices }: { invoices: Invoice[] }) {
     <p className="col-span-full text-xs text-ink-40">
       {formatINR(due)} still due.
       {tds > 0 && ` TDS of ${formatINR(tds)}${rate} counts as deducted by the client on each invoice once the amount received clears the rest.`}
-      {invoices.length > 1 && " The GST component is shared across the invoices in proportion to their amounts."}
+      {invoices.length > 1 && " A GST component you type is shared across the invoices in proportion to their amounts."}
     </p>
   );
 }

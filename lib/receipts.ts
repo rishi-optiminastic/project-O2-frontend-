@@ -61,3 +61,17 @@ export function splitGst(gst: number, amounts: number[]): number[] {
     return share;
   });
 }
+
+/**
+ * The GST inside ``amount`` received on an invoice: the invoice's GST in proportion to the cash
+ * that clears the whole invoice (its total less the TDS the client keeps, since TDS is on the
+ * taxable value only), never more than the GST not yet received. Paying the invoice in full
+ * gives its full GST.
+ */
+export function gstInReceipt(invoice: Invoice, amount: number): number {
+  const cashForWhole = invoice.total_amount - invoice.expected_tds;
+  if (!(amount > 0) || !(invoice.gst_amount > 0) || !(cashForWhole > 0)) return 0;
+  const gstSoFar = (invoice.payments ?? []).reduce((sum, p) => sum + (p.gst_component ?? 0), 0);
+  const gstLeft = Math.max(paise(invoice.gst_amount - gstSoFar), 0);
+  return Math.min(paise((invoice.gst_amount * amount) / cashForWhole), gstLeft);
+}
