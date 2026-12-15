@@ -16,11 +16,14 @@ export function BillFilePicker({
   file,
   onFile,
   onRead,
+  onReadFailed,
 }: {
   vendorId: number;
   file: File | null;
   onFile: (file: File | null) => void;
   onRead: (reading: BillReading) => void;
+  /** The file is kept but could not be read: the form asks for the details itself. */
+  onReadFailed?: () => void;
 }) {
   const [reading, setReading] = useState(false);
   const [message, setMessage] = useState<{ tone: "info" | "warn"; lines: string[] } | null>(null);
@@ -33,9 +36,10 @@ export function BillFilePicker({
     try {
       const result = await api.upload<BillReading>(`/vendors/${vendorId}/invoices/read`, picked);
       onRead(result);
-      setMessage({ tone: result.notes.length ? "warn" : "info", lines: ["Filled from the invoice. Check every field before saving.", ...result.notes] });
+      setMessage({ tone: result.notes.length ? "warn" : "info", lines: ["Read from the invoice.", ...result.notes] });
     } catch (err) {
-      setMessage({ tone: "warn", lines: [err instanceof ApiError ? err.message : "The invoice could not be read. Fill the form in yourself."] });
+      setMessage({ tone: "warn", lines: [err instanceof ApiError ? err.message : "The invoice could not be read. Enter the details asked for below."] });
+      onReadFailed?.();
     } finally {
       setReading(false);
     }
