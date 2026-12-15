@@ -94,6 +94,7 @@ export function AssignVendorsPanel({
   onClose,
   cancelLabel = "Cancel",
   submitLabel = "Save vendors",
+  doneLabel = "Done",
 }: {
   project: ProjectDetail;
   onSaved: (saved: ProjectDetail) => void;
@@ -101,6 +102,8 @@ export function AssignVendorsPanel({
   onClose: () => void;
   cancelLabel?: string;
   submitLabel?: string;
+  /** The button that leaves the panel once vendors are saved. */
+  doneLabel?: string;
 }) {
   const { hasRole } = useAuth();
   const canEditGroup = hasRole(...GROUP_COMPANY_ROLES);
@@ -194,7 +197,7 @@ export function AssignVendorsPanel({
     }
   }
 
-  if (done) return <SavedCodes before={project} after={done} onClose={onClose} />;
+  if (done) return <SavedCodes before={project} after={done} onClose={onClose} doneLabel={doneLabel} />;
 
   return (
     <form onSubmit={onSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-4">
@@ -385,7 +388,17 @@ function Totals({ mapped, total, committed, budget }: { mapped: number; total: n
 }
 
 /** After saving: every mapping with its UPS code, new ones marked. */
-function SavedCodes({ before, after, onClose }: { before: ProjectDetail; after: ProjectDetail; onClose: () => void }) {
+function SavedCodes({
+  before,
+  after,
+  onClose,
+  doneLabel,
+}: {
+  before: ProjectDetail;
+  after: ProjectDetail;
+  onClose: () => void;
+  doneLabel: string;
+}) {
   const existing = new Set(before.vendors.flatMap((v) => v.services.map((s) => s.code)));
   const codes = after.vendors.flatMap((v) => v.services.map((s) => ({ ...s, vendor: v.vendor_name })));
   return (
@@ -429,7 +442,7 @@ function SavedCodes({ before, after, onClose }: { before: ProjectDetail; after: 
       )}
       <ModalFooter>
         <Button type="button" magnetic={false} onClick={onClose}>
-          <CheckCircle2 className="h-4 w-4" /> Done
+          <CheckCircle2 className="h-4 w-4" /> {doneLabel}
         </Button>
       </ModalFooter>
     </div>

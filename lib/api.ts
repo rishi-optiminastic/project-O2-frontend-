@@ -741,8 +741,6 @@ export interface ServiceMargin {
 export interface ProjectDetail extends Project {
   /** When the client MOU was last emailed; null if it never was. */
   mou_sent_at: string | null;
-  /** Only on create: why the MOU was not emailed to the client, if it was not. */
-  mou_note?: string | null;
   vendor_invoices: {
     id: number;
     vendor_id: number;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Download, Send } from "lucide-react";
 import { Check } from "lucide-react";
 import { Modal, ModalFooter } from "@/components/portal/Modal";
 import { Select } from "@/components/portal/Select";
@@ -9,7 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
 import { formatDate, formatINR } from "@/lib/utils";
 import { AssignVendorsPanel } from "@/components/portal/projects/AssignVendorForm";
-import { api, ApiError, type Client, type ProjectDetail, type ProjectService, type Service } from "@/lib/api";
+import { api, ApiError, type Client, type MouSent, type ProjectDetail, type ProjectService, type Service } from "@/lib/api";
 import { indiaToday, NUMBER_RULES } from "@/lib/validation";
 
 /** Reports are due on this day of the month after the project starts. */
@@ -85,10 +86,11 @@ function budgetOverContract(contractValue: string, budget: string): string | nul
  * Create or edit a project: who it is for, the services it bills, the agreed fee and
  * the start month.
  *
- * Creating is two steps in one dialog: (1) the project details, then, once it is created,
+ * Creating is three steps in one dialog: (1) the project details, then, once it is created,
  * (2) assign vendors: every service listed with a vendor dropdown and the agreed cost, which
- * generates the UPS codes. ``onSaved`` runs when the user leaves step 2. Opened from inside
- * another dialog (``stacked``), creating stops after step 1.
+ * generates the UPS codes, and (3) send the MOU to the client, now that it lists the work.
+ * ``onSaved`` runs when the user leaves step 3. Opened from inside another dialog
+ * (``stacked``), creating stops after step 1.
  */
 export function ProjectForm({
   open,
@@ -109,8 +111,8 @@ export function ProjectForm({
   const [form, setForm] = useState<FormState>(() => initialState(project));
   // Step 2 of creating: the project just created, being given its vendors.
   const [created, setCreated] = useState<ProjectDetail | null>(null);
-  // What happened to the MOU emailed to the client on create, kept while vendors are assigned.
-  const [mouStatus, setMouStatus] = useState<{ sent: boolean; note: string | null } | null>(null);
+  // Step 3 of creating: send the MOU, once vendors are assigned or skipped.
+  const [sendingMou, setSendingMou] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -172,10 +174,7 @@ export function ProjectForm({
         ? await api.patch<ProjectDetail>(`/projects/${project.id}`, body)
         : await api.post<ProjectDetail>("/projects", body);
       if (project || stacked) finish(saved);
-      else {
-        setMouStatus({ sent: !!saved.mou_sent_at, note: saved.mou_note ?? null });
-        setCreated(saved); // on to step 2: assign vendors
-      }
+      else setCreated(saved); // on to step 2: assign vendors
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to save the project");
     } finally {
@@ -190,26 +189,39 @@ export function ProjectForm({
       onOpenChange={(next) => (!next && created ? finish(created) : onOpenChange(next))}
       size="wide"
       stacked={stacked}
-      title={project ? "Edit project" : created ? `Assign vendors (2 of 2) · ${created.code}` : stacked ? "New project" : "New project (1 of 2)"}
+      title={
+        project
+          ? "Edit project"
+          : created
+            ? sendingMou
+              ? `Send MOU (3 of 3) · ${created.code}`
+              : `Assign vendors (2 of 3) · ${created.code}`
+            : stacked
+              ? "New project"
+              : "New project (1 of 3)"
+      }
       description={
-        created
+        created && sendingMou
+          ? "Send the client the MOU for this project to sign. You can also download it to check it first."
+          : created
           ? "The project is created. Pick the vendor for each service and their cost before GST. Each mapping gets its UPS code when you save."
           : project
             ? "Who the work is for, the services it bills and the fee agreed."
             : "Who the work is for, the services it bills and the fee agreed."
       }
     >
-      {!project && !stacked && <Steps step={created ? 2 : 1} />}
-      {created && mouStatus && (
-        <p
-          role="status"
-          className={"mb-4 rounded-xl border px-3.5 py-2.5 text-sm " + (mouStatus.note ? "border-warning-line bg-warning-soft text-warning" : "border-line bg-mist/50 text-secondary")}
-        >
-          {mouStatus.note ?? (mouStatus.sent ? "The MOU was emailed to the client." : null)}
-        </p>
-      )}
-      {created ? (
-        <AssignVendorsPanel project={created} onSaved={setCreated} onClose={() => finish(created)} cancelLabel="Skip for now" submitLabel="Save vendors" />
+      {!project && !stacked && <Steps step={created ? (sendingMou ? 3 : 2) : 1} />}
+      {created && sendingMou ? (
+        <SendMouStep project={created} onFinish={() => finish(created)} />
+      ) : created ? (
+        <AssignVendorsPanel
+          project={created}
+          onSaved={setCreated}
+          onClose={() => setSendingMou(true)}
+          cancelLabel="Skip for now"
+          submitLabel="Save vendors"
+          doneLabel="Next: send MOU"
+        />
       ) : (
       <form onSubmit={onSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Project name">
@@ -322,8 +334,8 @@ function serviceChoices(services: Service[] | null, project?: ProjectDetail): Pr
 }
 
 /** Where the user is in creating a project: details, then vendors. */
-function Steps({ step }: { step: 1 | 2 }) {
-  const items = ["Project details", "Assign vendors"];
+function Steps({ step }: { step: 1 | 2 | 3 }) {
+  const items = ["Project details", "Assign vendors", "Send MOU"];
   return (
     <ol className="mb-5 flex items-center gap-3 text-xs">
       {items.map((label, i) => {
@@ -347,5 +359,73 @@ function Steps({ step }: { step: 1 | 2 }) {
         );
       })}
     </ol>
+  );
+}
+
+/** Step 3 of creating: email the client the project's MOU, or download it to send yourself. */
+function SendMouStep({ project, onFinish }: { project: ProjectDetail; onFinish: () => void }) {
+  const [busy, setBusy] = useState<"send" | "download" | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const sent = result?.ok === true;
+
+  async function run(kind: "send" | "download", act: () => Promise<{ ok: boolean; text: string }>) {
+    setBusy(kind);
+    try {
+      setResult(await act());
+    } catch (err) {
+      setResult({ ok: false, text: err instanceof ApiError ? err.message : "Something went wrong. Try again." });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const send = () =>
+    run("send", async () => {
+      const r = await api.post<MouSent>(`/projects/${project.id}/mou/send`);
+      const copied = r.cc.length ? ` (copied to ${r.cc.join(", ")})` : "";
+      if (r.emailed) return { ok: true, text: `MOU emailed to ${r.to_email}${copied}.` };
+      return {
+        ok: false,
+        text: r.failed
+          ? `Sending the MOU to ${r.to_email} failed. Try again, or download it and send it yourself.`
+          : `Email isn't set up, so nothing was sent. Download the MOU and send it to ${r.to_email} yourself.`,
+      };
+    });
+
+  const download = () =>
+    run("download", async () => {
+      await api.download(`/projects/${project.id}/mou.pdf`, `MOU-${project.code}.pdf`);
+      return { ok: false, text: "MOU downloaded." };
+    });
+
+  return (
+    <div className="flex flex-col gap-4">
+      {result && (
+        <p
+          role="status"
+          className={
+            "rounded-xl border px-3.5 py-2.5 text-sm " +
+            (result.ok || result.text === "MOU downloaded."
+              ? "border-line bg-mist/50 text-secondary"
+              : "border-warning-line bg-warning-soft text-warning")
+          }
+        >
+          {result.text}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" magnetic={false} onClick={send} disabled={busy !== null || sent}>
+          <Send className="h-4 w-4" /> {busy === "send" ? "Sending…" : sent ? "MOU sent" : "Send MOU to client"}
+        </Button>
+        <Button type="button" variant="secondary" magnetic={false} onClick={download} disabled={busy !== null}>
+          <Download className="h-4 w-4" /> {busy === "download" ? "Downloading…" : "Download MOU"}
+        </Button>
+      </div>
+      <ModalFooter>
+        <Button type="button" variant={sent ? "primary" : "secondary"} magnetic={false} onClick={onFinish}>
+          {sent ? "Finish" : "Skip, send later"}
+        </Button>
+      </ModalFooter>
+    </div>
   );
 }
