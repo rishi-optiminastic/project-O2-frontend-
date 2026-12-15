@@ -6,12 +6,13 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-/** Format a number as Indian Rupees. */
+/** Rupees with their paise, always 2 decimal places: ₹1,23,456.70. */
 export function formatINR(value: number, opts?: Intl.NumberFormatOptions) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
     ...opts,
   }).format(value);
 }

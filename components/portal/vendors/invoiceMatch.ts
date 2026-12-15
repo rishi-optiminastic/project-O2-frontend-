@@ -1,4 +1,5 @@
 import type { BillReading } from "@/lib/api";
+import { formatINR } from "@/lib/utils";
 
 /** Amounts within a rupee count as matching: printed invoices round. */
 const AMOUNT_TOLERANCE = 1;
@@ -85,7 +86,7 @@ function upsMismatches(reading: BillReading, amounts: Map<number, number>): stri
   for (const [id, line] of read) {
     const typed = amounts.get(id);
     if (typed !== undefined && Math.abs(typed - line.amount) > AMOUNT_TOLERANCE) {
-      problems.push(`${line.code}: the form says ₹${typed.toLocaleString("en-IN")}, the invoice says ₹${line.amount.toLocaleString("en-IN")}.`);
+      problems.push(`${line.code}: the form says ${formatINR(typed)}, the invoice says ${formatINR(line.amount)}.`);
     }
   }
   return problems;
