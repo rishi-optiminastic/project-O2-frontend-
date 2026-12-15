@@ -41,8 +41,9 @@ const ACCOUNT_INPUTS: AccountInput[] = [
   { key: "ifsc_code", label: "IFSC code", placeholder: "HDFC0001234", mono: true, rules: FIELD_RULES.ifsc },
 ];
 
+// The holder is filled from the vendor name, so an account counts as blank until its bank details are typed.
 function isBlank(a: VendorBankAccount) {
-  return ACCOUNT_INPUTS.every(({ key }) => !a[key].trim());
+  return ACCOUNT_INPUTS.every(({ key }) => key === "account_holder" || !a[key].trim());
 }
 
 /**
@@ -76,6 +77,20 @@ export function VendorFields({ vendor, beforeBankAccounts }: { vendor?: Vendor; 
     setAccounts((prev) => prev.map((a, i) => (i === index ? { ...a, [key]: value } : a)));
   }
 
+  // The account holder follows the vendor name (typed, or filled from the GSTIN) until someone
+  // types a different holder: a holder left blank or still matching the old name is updated.
+  const [vendorName, setVendorName] = useState(vendor?.business_name ?? "");
+  function followVendorName(next: string) {
+    const previous = vendorName.trim();
+    setVendorName(next);
+    setAccounts((prev) =>
+      prev.map((a) => {
+        const holder = a.account_holder.trim();
+        return holder === "" || holder === previous ? { ...a, account_holder: next.trim() } : a;
+      }),
+    );
+  }
+
   return (
     <>
       {hasRole(...GROUP_COMPANY_ROLES) && (
@@ -85,7 +100,15 @@ export function VendorFields({ vendor, beforeBankAccounts }: { vendor?: Vendor; 
         </div>
       )}
       <Field label="Vendor name">
-        <input name="business_name" maxLength={NAME_MAX} required defaultValue={vendor?.business_name} className={inputClass} />
+        <input
+          name="business_name"
+          maxLength={NAME_MAX}
+          required
+          defaultValue={vendor?.business_name}
+          // onInput, not onChange: the GSTIN lookup fills this field and raises a native input event.
+          onInput={(e) => followVendorName(e.currentTarget.value)}
+          className={inputClass}
+        />
       </Field>
       <Field label="Email">
         <input name="email" type="email" required defaultValue={vendor?.email} className={inputClass} />
@@ -183,7 +206,7 @@ export function VendorFields({ vendor, beforeBankAccounts }: { vendor?: Vendor; 
         ))}
         <button
           type="button"
-          onClick={() => setAccounts((prev) => [...prev, EMPTY_ACCOUNT])}
+          onClick={() => setAccounts((prev) => [...prev, { ...EMPTY_ACCOUNT, account_holder: vendorName.trim() }])}
           className="inline-flex w-fit items-center gap-1.5 text-sm text-secondary transition-colors hover:text-foreground"
         >
           <Plus className="h-4 w-4" /> Add another account
