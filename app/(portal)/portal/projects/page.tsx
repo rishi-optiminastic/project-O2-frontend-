@@ -10,7 +10,7 @@ import { ProjectForm } from "@/components/portal/projects/ProjectForm";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
-import { formatMarginRate } from "@/lib/project";
+import { formatMarginRate, formatPlannedMarginRate, plannedMargin } from "@/lib/project";
 import { useMonth, withMonth } from "@/lib/month";
 import { formatDate, formatINR } from "@/lib/utils";
 import type { Project } from "@/lib/api";
@@ -59,10 +59,7 @@ export default function ProjectsPage() {
                   {p.contract_value ? formatINR(p.contract_value) : "-"}
                   <span className="block text-xs text-ink-40">{formatINR(p.billed)} billed</span>
                 </Cell>
-                <Cell className={"tabular-nums " + (p.margin < 0 ? "text-danger" : "")}>
-                  {formatINR(p.margin)}
-                  <span className="block text-xs text-ink-40">{formatMarginRate(p)} of billed</span>
-                </Cell>
+                <MarginCell project={p} />
                 <Cell className="text-ink-40">
                   {p.start_date ? new Date(`${p.start_date}T00:00:00`).toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : "-"}
                   <span className="block text-xs">Report due {p.expected_report_date ? formatDate(p.expected_report_date) : "-"}</span>
@@ -83,5 +80,27 @@ export default function ProjectsPage() {
         <ProjectForm open={formOpen} onOpenChange={setFormOpen} onSaved={(p) => router.push(`/portal/projects/${p.id}`)} />
       )}
     </PortalShell>
+  );
+}
+
+/**
+ * Once billing starts: billed less vendor invoices, as a % of billed. Before that, from the moment
+ * vendors are allocated: the planned margin, contract value less agreed vendor costs.
+ */
+function MarginCell({ project }: { project: Project }) {
+  const planned = plannedMargin(project);
+  const billing = project.billed > 0;
+  const amount = billing ? project.margin : planned;
+  return (
+    <Cell className={"tabular-nums " + (amount !== null && amount < 0 ? "text-danger" : "")}>
+      {amount === null ? "-" : formatINR(amount)}
+      <span className="block text-xs text-ink-40">
+        {billing
+          ? `${formatMarginRate(project)} of billed`
+          : planned !== null
+            ? `${formatPlannedMarginRate(project)} planned`
+            : "Allocate vendors"}
+      </span>
+    </Cell>
   );
 }

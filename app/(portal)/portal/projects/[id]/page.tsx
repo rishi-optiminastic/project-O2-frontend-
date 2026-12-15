@@ -16,7 +16,7 @@ import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
 import { formatDate, formatINR } from "@/lib/utils";
 import { taxSplit } from "@/lib/invoice";
-import { formatMarginRate } from "@/lib/project";
+import { formatMarginRate, formatPlannedMarginRate, plannedMargin } from "@/lib/project";
 import { api, ApiError, type MouSent, type ProjectDetail, type ProjectVendor, type WorkOrderSent } from "@/lib/api";
 
 type ProjectTab = "overview" | "client" | "vendors" | "margin" | "settlement";
@@ -176,10 +176,18 @@ export default function ProjectDetailPage() {
   const marginCard = (
     <MetricCard
       label="Margin"
-      value={project ? `${formatINR(project.margin)} · ${formatMarginRate(project)}` : formatINR(0)}
+      value={
+        !project
+          ? formatINR(0)
+          : project.billed > 0 || plannedMargin(project) === null
+            ? `${formatINR(project.margin)} · ${formatMarginRate(project)}`
+            : `${formatINR(plannedMargin(project) ?? 0)} · ${formatPlannedMarginRate(project)}`
+      }
       sub={
         !project
           ? "Billed minus vendor invoices"
+          : project.billed === 0 && plannedMargin(project) !== null
+            ? `Planned: ${formatINR(project.contract_value)} contract less ${formatINR(project.committed_cost)} agreed with vendors`
           : project.invoiced_cost === 0 && project.committed_cost > 0
             ? `No vendor bills yet · ${formatINR(expectedMargin)} after the ${formatINR(project.committed_cost)} agreed with vendors`
             : vendorBillsPending
