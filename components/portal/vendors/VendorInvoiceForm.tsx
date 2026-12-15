@@ -117,7 +117,8 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
   const lines = codes
     .filter((a) => picked.includes(a.id))
     .map((a) => ({ assignment: a, amount: amountOf(a.id) }));
-  const invoiceNumber = reading?.invoice_number?.trim() || typedNumber.trim();
+  // Typed by the person, or filled from the file when left empty; checked against the file on save.
+  const invoiceNumber = typedNumber.trim();
   const invoiceDate = reading?.invoice_date || typedDate;
   const gstin = reading?.supplier_gstin ?? vendor.gst_number ?? "";
   const gstRate = reading?.gst_rate ?? (vendor.gst_number ? DEFAULT_GST_RATE : 0);
@@ -126,7 +127,6 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
   const commissionRate = vendor.commission_rate ?? 0;
   // The file was read but could not give these: ask for them, and only them.
   const fileRead = reading !== null;
-  const needNumber = fileRead && !reading.invoice_number;
   const needDate = fileRead && !reading.invoice_date;
   const needAmounts = lines.filter((l) => fileRead && !readAmounts.has(l.assignment.id));
 
@@ -136,6 +136,11 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
 
   function toggleAll(on: boolean) {
     for (const a of codes) if (on !== picked.includes(a.id)) toggle(a, on);
+  }
+
+  function applyReading(r: BillReading) {
+    setReading(r);
+    if (!typedNumber.trim() && r.invoice_number) setTypedNumber(r.invoice_number);
   }
 
   /** A new (or no) file: what was read from the old one no longer applies. */
@@ -166,7 +171,7 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
     if (picked.length === 0) return "Tick the services this invoice is for.";
     if (!file) return "Upload the vendor's invoice file.";
     if (!fileRead) return "Wait for the invoice to be read, or upload it again.";
-    if (!invoiceNumber) return "Enter the invoice number: it could not be read from the file.";
+    if (!invoiceNumber) return "Enter the invoice number.";
     if (!invoiceDate) return "Enter the invoice date: it could not be read from the file.";
     const zero = lines.find((l) => !(l.amount > 0));
     if (zero) return `Enter the amount for ${zero.assignment.code}: it could not be read from the file.`;
@@ -287,16 +292,24 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
       )}
 
       <div className="sm:col-span-2">
-        <p className="mb-2 text-xs tracking-eyebrow text-secondary">3. Invoice file</p>
-        <BillFilePicker vendorId={vendor.id} file={file} onFile={pickFile} onRead={setReading} onReadFailed={() => setReading(UNREAD)} />
+        <Field label="3. Invoice number">
+          <input
+            value={typedNumber}
+            onChange={(e) => setTypedNumber(e.target.value)}
+            required
+            {...FIELD_RULES.invoiceNumber}
+            placeholder="As printed on the vendor's invoice"
+            className={inputClass}
+          />
+        </Field>
+      </div>
+
+      <div className="sm:col-span-2">
+        <p className="mb-2 text-xs tracking-eyebrow text-secondary">4. Invoice file</p>
+        <BillFilePicker vendorId={vendor.id} file={file} onFile={pickFile} onRead={applyReading} onReadFailed={() => setReading(UNREAD)} />
       </div>
 
       {/* Only what the file could not give. */}
-      {needNumber && (
-        <Field label="Invoice number (not readable in the file)">
-          <input value={typedNumber} onChange={(e) => setTypedNumber(e.target.value)} required {...FIELD_RULES.invoiceNumber} className={inputClass} />
-        </Field>
-      )}
       {needDate && (
         <Field label="Invoice date (not readable in the file)">
           <input value={typedDate} onChange={(e) => setTypedDate(e.target.value)} {...pastDateRule()} required className={inputClass} />
@@ -335,7 +348,7 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
       <div className="sm:col-span-2 flex justify-end gap-3 pt-1">
         <Button type="button" variant="secondary" magnetic={false} onClick={onCancel}>Cancel</Button>
         <Button type="submit" magnetic={false} disabled={saving || !file || picked.length === 0}>
-          {saving ? "Saving…" : "4. Validate and save"}
+          {saving ? "Saving…" : "5. Validate and save"}
         </Button>
       </div>
     </form>
