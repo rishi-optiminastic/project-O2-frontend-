@@ -42,3 +42,15 @@ export function timeAgo(value: string | Date): string {
   if (days < 30) return `${days} d ago`;
   return formatDate(d);
 }
+
+/** Date and time in India, e.g. "15 Dec 2026, 3:42 pm", for moments the app records itself. */
+export function formatDateTime(value: string | Date) {
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "Asia/Kolkata",
+  }).format(typeof value === "string" ? new Date(value) : value);
+}

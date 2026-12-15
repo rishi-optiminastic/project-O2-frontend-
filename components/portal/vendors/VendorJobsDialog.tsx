@@ -7,7 +7,7 @@ import { Select } from "@/components/portal/Select";
 import { Field, StatusPill, inputClass } from "@/components/portal/ui";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
-import { formatDate, formatINR } from "@/lib/utils";
+import { formatDateTime, formatINR } from "@/lib/utils";
 import { api, ApiError, type Project, type ProjectDetail, type Vendor, type VendorAssignment } from "@/lib/api";
 import { NUMBER_RULES } from "@/lib/validation";
 
@@ -85,7 +85,7 @@ export function VendorJobsDialog({
             <table className="w-full min-w-[780px] text-left text-sm">
               <thead>
                 <tr className="border-b border-line text-xs tracking-eyebrow text-ink-40">
-                  <th className="px-4 py-3 font-medium">Payment date</th>
+                  <th className="px-4 py-3 font-medium">Payment date &amp; time</th>
                   <th className="px-4 py-3 font-medium">UPS code</th>
                   <th className="px-4 py-3 font-medium">Project · service</th>
                   <th className="px-4 py-3 text-right font-medium">Amount</th>
@@ -97,7 +97,7 @@ export function VendorJobsDialog({
                 {jobs.map((j) => (
                   <tr key={j.id} className={"border-b border-line/60 last:border-0 " + (added === j.code ? "bg-success-soft/60" : "")}>
                     <td className="whitespace-nowrap px-4 py-2.5 text-secondary">
-                      {j.last_paid_at ? formatDate(j.last_paid_at) : "-"}
+                      {j.last_paid_at ? formatDateTime(j.last_paid_at) : "-"}
                     </td>
                     <td className="px-4 py-2.5 font-mono text-xs font-medium">{j.code}</td>
                     <td className="px-4 py-2.5">
