@@ -405,7 +405,10 @@ export default function VendorDetailPage() {
                     {inv.commission_amount > 0 ? formatINR(inv.commission_amount) : "-"}
                     {inv.commission_rate > 0 && <span className="block text-xs">{inv.commission_rate}%</span>}
                   </Cell>
-                  <Cell className="tabular-nums font-medium">{formatINR(inv.amount_payable)}</Cell>
+                  <Cell className="tabular-nums font-medium">
+                    {formatINR(inv.amount_paid)}
+                    <span className="block text-xs font-normal text-ink-40">of {formatINR(inv.amount_payable)}</span>
+                  </Cell>
                   <Cell>
                     <StatusPill status={inv.status} />
                     <BillPaidOn paidAt={inv.last_paid_at} fullyPaid={inv.status === "Fully Paid"} />

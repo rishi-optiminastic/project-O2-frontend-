@@ -804,8 +804,10 @@ export interface VendorInvoice {
   /** Optiminastic's commission on this bill, a percentage of the amount before GST. */
   commission_rate: number;
   commission_amount: number;
-  /** What the vendor is paid: net payable less the commission. */
+  /** What the vendor is owed: the net payable (the commission is recorded, not kept back). */
   amount_payable: number;
+  /** Paid so far by released outward payments; 0 until the first one goes out. */
+  amount_paid: number;
   /** The vendor's own invoice file, when uploaded. */
   document_name: string | null;
   /** The supplier as printed on the bill (GSTIN is vendor_gstin). */
