@@ -177,9 +177,13 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
       setError("Tick at least one service and enter its amount.");
       return;
     }
+    if (!file) {
+      setError("Upload the vendor's invoice file. Every vendor invoice needs its file.");
+      return;
+    }
     const fd = new FormData(e.currentTarget);
     // An uploaded invoice must match the form: the business, UPS codes, number and date.
-    const mismatches = reading && file
+    const mismatches = reading
       ? invoiceMismatches(reading, vendor, {
           invoiceNumber: String(fd.get("invoice_number") ?? "").trim(),
           invoiceDate: String(fd.get("invoice_date") ?? ""),
@@ -210,15 +214,16 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
         supplier_address: String(fd.get("address") ?? "").trim() || null,
         supplier_coi: String(fd.get("coi") ?? "").trim() || null,
       });
-      if (file) {
-        try {
-          await api.upload(`/vendors/invoices/${created.id}/document`, file);
-        } catch (err) {
-          // The bill is saved; only the file failed. Say so rather than lose the bill.
-          setError(`Invoice saved, but the file was not uploaded: ${err instanceof ApiError ? err.message : "upload failed"}`);
-          setSaving(false);
-          return;
-        }
+      try {
+        await api.upload(`/vendors/invoices/${created.id}/document`, file);
+      } catch (err) {
+        // The bill is saved; only the file failed. Say so rather than lose the bill.
+        setError(
+          `Invoice saved, but the file was not uploaded: ${err instanceof ApiError ? err.message : "upload failed"}. ` +
+            "Attach it from the invoice's page.",
+        );
+        setSaving(false);
+        return;
       }
       onSaved();
     } catch (err) {

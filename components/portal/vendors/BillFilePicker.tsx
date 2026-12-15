@@ -54,7 +54,7 @@ export function BillFilePicker({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">
-            {reading ? "Reading the invoice…" : file ? file.name : "Upload the vendor's invoice (optional)"}
+            {reading ? "Reading the invoice…" : file ? file.name : "Upload the vendor's invoice (required)"}
           </span>
           <span className="block text-xs text-ink-40">
             {file ? "Pick another file to read it again." : "PDF or image. The invoice number, date, supplier and UPS code amounts are filled in for you."}
