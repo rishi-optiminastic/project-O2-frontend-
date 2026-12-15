@@ -384,13 +384,21 @@ export default function VendorDetailPage() {
               <Empty message="No jobs yet. Assign this vendor from a project with Assign vendor; each service gets a UPS code." />
             )
           ) : invoices.length > 0 ? (
-            <Table head={["Invoice", "UPS codes", "Date", "Amount", "TDS", "Net payable", "Commission", "Paid to vendor", "Status", "GST check", "File"]}>
+            <Table head={["Invoice", "UPS codes", "Date", "Amount", "GST", "TDS", "Net payable", "Commission", "Paid to vendor", "Status", "GST check", "File"]}>
               {invoices.map((inv) => (
                 <Row key={inv.id}>
                   <Cell className="font-medium">{inv.invoice_number}</Cell>
                   <Cell className="font-mono text-xs text-secondary">{inv.lines.map((l) => l.code).join(", ") || "-"}</Cell>
                   <Cell className="text-ink-40">{formatDate(inv.invoice_date)}</Cell>
                   <Cell className="tabular-nums">{formatINR(inv.invoice_amount)}</Cell>
+                  <Cell className="tabular-nums text-ink-40">
+                    {formatINR(inv.gst_amount)}
+                    {inv.gst_amount > 0 && inv.gst_rate !== null && (
+                      <span className="block text-xs">
+                        {inv.gst_rate}% {inv.igst ? "IGST" : "CGST + SGST"}
+                      </span>
+                    )}
+                  </Cell>
                   <Cell className="tabular-nums text-ink-40">{formatINR(inv.tds_amount)}</Cell>
                   <Cell className="tabular-nums text-secondary">{formatINR(inv.net_payable)}</Cell>
                   <Cell className="tabular-nums text-ink-40">
