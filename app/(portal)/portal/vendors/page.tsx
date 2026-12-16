@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Plus, BadgeCheck, Building2, Check, FolderPlus, X } from "lucide-react";
+import { Plus, BadgeCheck, Building2, Check, FileUp, FolderPlus, X } from "lucide-react";
 import { PortalShell } from "@/components/portal/PortalShell";
 import { PageHeading, Table, Row, Cell, Empty, StatusPill, inputClass } from "@/components/portal/ui";
 import { Select } from "@/components/portal/Select";
 import { Modal, ModalFooter } from "@/components/portal/Modal";
 import { VendorFields, vendorPayload } from "@/components/portal/vendors/VendorFields";
+import { VendorInvoiceForm } from "@/components/portal/vendors/VendorInvoiceForm";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
@@ -142,6 +143,8 @@ function VendorForm({ open, onOpenChange, onSaved }: { open: boolean; onOpenChan
   // Step 2: the vendor just created.
   const [created, setCreated] = useState<Vendor | null>(null);
   const [done, setDone] = useState<Done | null>(null);
+  // The vendor whose invoice is being uploaded after onboarding, against the UPS codes just made.
+  const [invoiceFor, setInvoiceFor] = useState<Vendor | null>(null);
 
   function reset() {
     setServiceIds([]);
@@ -179,14 +182,23 @@ function VendorForm({ open, onOpenChange, onSaved }: { open: boolean; onOpenChan
   const description = done
     ? "The vendor is saved. Each assignment has its UPS code, printed on the work order and quoted on the vendor's invoices."
     : created
-      ? "Step 2 of 2: assign the vendor to project services. Each job gets a UPS code; upload invoices from the vendor's page."
+      ? "Step 2 of 2: assign the vendor to project services. Each job gets a UPS code; then upload the vendor's invoice against those codes."
       : `${canAssign ? "Step 1 of 2: " : ""}Enter the GSTIN to fill the name and address. Everything is required except the COI and MSME number.`;
 
   return (
+    <>
     <Modal open={open} onOpenChange={close} size={done ? "wide" : undefined} title={title} description={description}>
       {canAssign && !done && <OnboardSteps step={step === 1 ? 1 : 2} />}
       {done ? (
-        <DoneSummary done={done} onClose={() => close(false)} />
+        <DoneSummary
+          done={done}
+          onClose={() => close(false)}
+          onUploadInvoice={() => {
+            const vendor = done.vendor;
+            close(false);
+            setInvoiceFor(vendor);
+          }}
+        />
       ) : created ? (
         <AssignmentsStep vendor={created} onDone={setDone} onSkip={() => close(false)} />
       ) : (
@@ -258,10 +270,24 @@ function VendorForm({ open, onOpenChange, onSaved }: { open: boolean; onOpenChan
         </form>
       )}
     </Modal>
+    {invoiceFor && (
+      <VendorInvoiceForm
+        open
+        onOpenChange={(next) => {
+          if (!next) setInvoiceFor(null);
+        }}
+        vendor={invoiceFor}
+        onSaved={() => {
+          setInvoiceFor(null);
+          onSaved();
+        }}
+      />
+    )}
+    </>
   );
 }
 
-/** Step 2: project assignments (jobs), each given a UPS code. Invoices are uploaded from the vendor's page. */
+/** Step 2: project assignments (jobs), each given a UPS code. The invoice is uploaded next, against those codes. */
 function AssignmentsStep({ vendor, onDone, onSkip }: { vendor: Vendor; onDone: (done: Done) => void; onSkip: () => void }) {
   const { data: projects } = useApi<Project[]>("/projects");
   const { data: catalogue } = useApi<Service[]>("/services");
@@ -402,8 +428,8 @@ function AssignmentsStep({ vendor, onDone, onSkip }: { vendor: Vendor; onDone: (
   );
 }
 
-/** After step 2: the UPS codes generated. */
-function DoneSummary({ done, onClose }: { done: Done; onClose: () => void }) {
+/** After step 2: the UPS codes generated, and the vendor's invoice to upload against them. */
+function DoneSummary({ done, onClose, onUploadInvoice }: { done: Done; onClose: () => void; onUploadInvoice: () => void }) {
   return (
     <div className="flex flex-col gap-4">
       {done.codes.length > 0 && (
@@ -446,10 +472,15 @@ function DoneSummary({ done, onClose }: { done: Done; onClose: () => void }) {
           Close
         </Button>
         <Link href={`/portal/vendors/${done.vendor.id}`} className="inline-flex">
-          <Button type="button" magnetic={false}>
+          <Button type="button" variant="secondary" magnetic={false}>
             Open vendor
           </Button>
         </Link>
+        {done.codes.length > 0 && (
+          <Button type="button" magnetic={false} onClick={onUploadInvoice}>
+            <FileUp className="h-4 w-4" /> Upload invoice
+          </Button>
+        )}
       </ModalFooter>
     </div>
   );

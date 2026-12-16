@@ -87,14 +87,16 @@ export function VendorInvoiceForm({
 function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel: () => void; onSaved: () => void }) {
   const { data: assignments, loading } = useApi<VendorAssignment[]>(`/vendors/${vendor.id}/assignments`);
   const [projectId, setProjectId] = useState<string>("");
-  // Ticked UPS codes. Their amounts, the invoice number and date come from the file.
+  // Ticked UPS codes and the amount on each: filled from what is left on the code, then from the
+  // file, and typed over by the person. A typed amount is never replaced.
   const [picked, setPicked] = useState<number[]>([]);
+  const [amounts, setAmounts] = useState<Record<number, string>>({});
+  const [typedCodes, setTypedCodes] = useState<number[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [reading, setReading] = useState<BillReading | null>(null);
-  // Only when the file could not give them: what the person types instead.
+  // Only when the file could not give it: the date the person types instead.
   const [typedNumber, setTypedNumber] = useState("");
   const [typedDate, setTypedDate] = useState(indiaToday());
-  const [typedAmounts, setTypedAmounts] = useState<Record<number, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -108,15 +110,9 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
   const activeProject = projectId || (projects.length === 1 ? projects[0].value : "");
   const codes = (assignments ?? []).filter((a) => String(a.project_id) === activeProject);
 
-  // Everything else comes from the file, falling back to the vendor's details.
-  const readAmounts = new Map<number, number>();
-  for (const l of reading?.lines ?? []) {
-    if (l.assignment_id !== null) readAmounts.set(l.assignment_id, (readAmounts.get(l.assignment_id) ?? 0) + l.amount);
-  }
-  const amountOf = (id: number) => readAmounts.get(id) ?? Number(typedAmounts[id] || 0);
   const lines = codes
     .filter((a) => picked.includes(a.id))
-    .map((a) => ({ assignment: a, amount: amountOf(a.id) }));
+    .map((a) => ({ assignment: a, amount: Number(amounts[a.id] || 0) }));
   // Typed by the person, or filled from the file when left empty; checked against the file on save.
   const invoiceNumber = typedNumber.trim();
   const invoiceDate = reading?.invoice_date || typedDate;
@@ -128,10 +124,27 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
   // The file was read but could not give these: ask for them, and only them.
   const fileRead = reading !== null;
   const needDate = fileRead && !reading.invoice_date;
-  const needAmounts = lines.filter((l) => fileRead && !readAmounts.has(l.assignment.id));
 
+  /** What the file charges on each UPS code, once read. */
+  function amountsRead(r: BillReading | null): Map<number, number> {
+    const read = new Map<number, number>();
+    for (const l of r?.lines ?? []) {
+      if (l.assignment_id !== null) read.set(l.assignment_id, +((read.get(l.assignment_id) ?? 0) + l.amount).toFixed(2));
+    }
+    return read;
+  }
+
+  /** A ticked code starts at what the file charges on it, else at what is left to bill on it. */
   function toggle(a: VendorAssignment, on: boolean) {
     setPicked((all) => (on ? [...all, a.id] : all.filter((id) => id !== a.id)));
+    if (!on || amounts[a.id]) return;
+    const start = amountsRead(reading).get(a.id) ?? (a.remaining > 0 ? a.remaining : 0);
+    if (start > 0) setAmounts((all) => ({ ...all, [a.id]: String(start) }));
+  }
+
+  function typeAmount(id: number, value: string) {
+    setAmounts((all) => ({ ...all, [id]: value }));
+    setTypedCodes((all) => (all.includes(id) ? all : [...all, id]));
   }
 
   function toggleAll(on: boolean) {
@@ -141,6 +154,16 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
   function applyReading(r: BillReading) {
     setReading(r);
     if (!typedNumber.trim() && r.invoice_number) setTypedNumber(r.invoice_number);
+    // The file's amount replaces a starting amount on a ticked code, never one the person typed.
+    const read = amountsRead(r);
+    setAmounts((all) => {
+      const next = { ...all };
+      for (const id of picked) {
+        const fromFile = read.get(id);
+        if (fromFile !== undefined && !typedCodes.includes(id)) next[id] = String(fromFile);
+      }
+      return next;
+    });
   }
 
   /** A new (or no) file: what was read from the old one no longer applies. */
@@ -173,7 +196,7 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
     if (!invoiceNumber) return "Enter the invoice number.";
     if (!invoiceDate) return "Enter the invoice date: it could not be read from the file.";
     const zero = lines.find((l) => !(l.amount > 0));
-    if (zero) return `Enter the amount for ${zero.assignment.code}: it could not be read from the file.`;
+    if (zero) return `Enter the amount for ${zero.assignment.code}.`;
     const mismatches = invoiceMismatches(reading, vendor, {
       invoiceNumber,
       invoiceDate,
@@ -256,6 +279,8 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
             onValueChange={(v) => {
               setProjectId(v);
               setPicked([]);
+              setAmounts({});
+              setTypedCodes([]);
               setError(null);
             }}
             placeholder="Choose the project"
@@ -284,7 +309,8 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
               assignment={a}
               picked={picked.includes(a.id)}
               onPick={(on) => toggle(a, on)}
-              read={readAmounts.get(a.id)}
+              amount={amounts[a.id] ?? ""}
+              onAmount={(v) => typeAmount(a.id, v)}
             />
           ))}
         </fieldset>
@@ -314,17 +340,6 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
           <input value={typedDate} onChange={(e) => setTypedDate(e.target.value)} {...pastDateRule()} required className={inputClass} />
         </Field>
       )}
-      {needAmounts.map((l) => (
-        <Field key={l.assignment.id} label={`${l.assignment.code} amount before GST (not readable in the file)`}>
-          <input
-            {...NUMBER_RULES.positiveMoney}
-            value={typedAmounts[l.assignment.id] ?? ""}
-            onChange={(e) => setTypedAmounts((all) => ({ ...all, [l.assignment.id]: e.target.value }))}
-            required
-            className={inputClass}
-          />
-        </Field>
-      ))}
 
       {fileRead && lines.length > 0 && (
         <div className="grid grid-cols-2 gap-3 rounded-2xl border border-line bg-mist/50 p-4 text-center text-sm sm:col-span-2 sm:grid-cols-3">
@@ -377,34 +392,52 @@ function Summary({ label, value, strong }: { label: string; value: string; stron
   );
 }
 
-/** One UPS code: ticked if the invoice charges it, with what the file says it charges. */
+/** One UPS code: ticked if the invoice charges it, with the amount billed on it. */
 function CodeRow({
   assignment: a,
   picked,
   onPick,
-  read,
+  amount,
+  onAmount,
 }: {
   assignment: VendorAssignment;
   picked: boolean;
   onPick: (on: boolean) => void;
-  /** The amount the file charges on this code, once read. */
-  read?: number;
+  amount: string;
+  onAmount: (value: string) => void;
 }) {
+  const now = Number(amount || 0);
+  const left = Math.max(a.remaining, 0);
+  const over = picked && now > left;
   return (
-    <label
+    <div
       className={
-        "flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition-colors " + (picked ? "border-foreground/25" : "border-line")
+        "grid grid-cols-1 gap-3 rounded-2xl border p-3.5 transition-colors sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] sm:items-end " +
+        (picked ? "border-foreground/25" : "border-line")
       }
     >
-      <input type="checkbox" checked={picked} onChange={(e) => onPick(e.target.checked)} className="mt-1 accent-foreground" />
-      <span className="min-w-0 flex-1">
-        <span className="block font-mono text-xs text-ink-40">{a.code}</span>
-        <span className="mt-0.5 block text-sm font-medium leading-snug">{a.service_title}</span>
-        <span className={"mt-0.5 block text-xs tabular-nums " + (a.remaining <= 0 ? "text-danger" : "text-secondary")}>
-          Agreed {formatINR(a.agreed_cost)} · {a.remaining < 0 ? `already ${formatINR(-a.remaining)} over` : `${formatINR(Math.max(a.remaining, 0))} left`}
+      <label className="flex min-w-0 cursor-pointer items-start gap-3">
+        <input type="checkbox" checked={picked} onChange={(e) => onPick(e.target.checked)} className="mt-1 accent-foreground" />
+        <span className="min-w-0">
+          <span className="block font-mono text-xs text-ink-40">{a.code}</span>
+          <span className="mt-0.5 block text-sm font-medium leading-snug">{a.service_title}</span>
+          <span className={"mt-0.5 block text-xs tabular-nums " + (a.remaining <= 0 ? "text-danger" : "text-secondary")}>
+            Agreed {formatINR(a.agreed_cost)} · {a.remaining < 0 ? `already ${formatINR(-a.remaining)} over` : `${formatINR(left)} left`}
+          </span>
         </span>
-      </span>
-      {read !== undefined && <span className="shrink-0 text-sm font-medium tabular-nums">{formatINR(read)}</span>}
-    </label>
+      </label>
+      {picked && (
+        <Field label="Amount before GST (₹)">
+          <input
+            {...NUMBER_RULES.positiveMoney}
+            value={amount}
+            onChange={(e) => onAmount(e.target.value)}
+            required
+            aria-label={`Amount billed against ${a.code}`}
+            className={inputClass + (over ? " border-warning" : "")}
+          />
+        </Field>
+      )}
+    </div>
   );
 }
