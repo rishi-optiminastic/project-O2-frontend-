@@ -88,12 +88,12 @@ export function CashForm({
   const byId = new Map((codes ?? []).map((c) => [c.id, c]));
   const chosenCodes = chosen.map((id) => byId.get(id)).filter((c): c is UpsCode => c !== undefined);
   const shares = chosen.length && value > 0 ? splitEqually(value, chosen.length) : [];
-  /** What a share takes off a code's left: the gross it stands for on a flow vendor's receipt, else the share. */
-  const usedBy = (code: UpsCode, share: number) => (isIn && inFlow(code) ? grossFor(share, agentRate) ?? Infinity : share);
+  /** What a share takes off a code's left: on a receipt, the gross it stands for (cash + agent commission). */
+  const usedBy = (share: number) => (isIn ? grossFor(share, agentRate) ?? Infinity : share);
   // The first chosen code whose share takes it past what is left on it.
   const overIndex = shares.findIndex((share, i) => {
     const code = byId.get(chosen[i]);
-    return code !== undefined && usedBy(code, share) > leftOn(code, direction) + PAISA_TOLERANCE;
+    return code !== undefined && usedBy(share) > leftOn(code, direction) + PAISA_TOLERANCE;
   });
   const over = overIndex >= 0 ? byId.get(chosen[overIndex]) : undefined;
   const ready = value > 0 && chosen.length > 0 && agentId !== "" && (!isIn || (vendorId !== "" && activeProject !== "")) && !over && !saving;
@@ -210,7 +210,7 @@ export function CashForm({
               {over
                 ? isIn && inFlow(over)
                   ? `${over.code} can take only ${formatINR(leftOn(over, direction))} more gross: the vendor was paid ${formatINR(over.paid_to_vendor ?? 0)} and ${formatINR(over.gross_received ?? 0)} has come back. Lower the amount or choose more UPS codes.`
-                  : `${over.code} has only ${formatINR(leftOn(over, direction))} left of its ${formatINR(isIn ? receiptLimit(over) : over.agreed_cost)} limit. Lower the amount or choose more UPS codes.`
+                  : `${over.code} has only ${formatINR(leftOn(over, direction))} left of its ${formatINR(isIn ? receiptLimit(over) : over.agreed_cost)} limit${isIn ? ", counting the cash with the agent's commission" : ""}. Lower the amount or choose more UPS codes.`
                 : `Divided equally: ${formatINR(value / chosen.length)} on each of ${chosen.length} UPS code${chosen.length === 1 ? "" : "s"}.`}
               {!over && !isIn && agent && agent.commission_rate > 0 && ` ${agent.name}'s commission: ${formatINR((value * agent.commission_rate) / 100)}.`}
             </p>

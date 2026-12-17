@@ -26,7 +26,7 @@ export function grossFor(received: number, agentRate: number): number | null {
  */
 export function leftOn(code: UpsCode, direction: "IN" | "OUT"): number {
   if (direction === "IN" && inFlow(code)) return Math.max((code.paid_to_vendor ?? 0) - (code.gross_received ?? 0), 0);
-  if (direction === "IN") return Math.max(receiptLimit(code) - code.cash_received, 0);
+  if (direction === "IN") return Math.max(receiptLimit(code) - code.received_with_commission, 0);
   return Math.max(code.agreed_cost - code.cash_paid, 0);
 }
 
@@ -38,7 +38,7 @@ export function receiptLimit(code: UpsCode): number {
   return Math.max(code.agreed_cost, code.payable_less_commission);
 }
 
-type Line = { label: string; value: number | null; sign?: "-" | "="; strong?: boolean };
+type Line = { label: string; value: number | null; sign?: "+" | "-" | "="; strong?: boolean };
 
 function Lines({ title, lines }: { title: string; lines: Line[] }) {
   return (
@@ -48,7 +48,7 @@ function Lines({ title, lines }: { title: string; lines: Line[] }) {
         {lines.map((l) => (
           <div key={l.label} className={"flex items-baseline justify-between gap-4 " + (l.sign === "=" ? "border-t border-line pt-1" : "")}>
             <dt className={l.strong ? "font-medium" : "text-secondary"}>
-              {l.sign && <span className="mr-1.5 inline-block w-3 text-ink-40">{l.sign === "-" ? "−" : "="}</span>}
+              {l.sign && <span className="mr-1.5 inline-block w-3 text-ink-40">{l.sign === "-" ? "−" : l.sign}</span>}
               {l.label}
             </dt>
             <dd className={"tabular-nums " + (l.strong ? "font-medium" : "")}>{l.value === null ? "-" : formatINR(l.value)}</dd>
@@ -65,22 +65,34 @@ function Lines({ title, lines }: { title: string; lines: Line[] }) {
  * A vendor in the cash settlement flow: paid to vendor, less the vendor's fee, is the gross it hands
  * back; less the agent's commission on that gross is the net cash expected (the cash record). The
  * amount typed is the cash that arrived, from which the gross and the agent's commission follow.
- * Any other vendor: the amount, less the agent's commission at its rate, is the net.
+ * Any other vendor: the vendor's payable on the codes (with GST, after TDS) less its commission is what
+ * comes back; the cash received plus the agent's commission (received / (100 - rate) x 100) is the
+ * amount paid to the vendor against the codes, as the server works it out.
  */
 export function CashBreakdown({ codes, received, agentRate }: { codes: UpsCode[]; received: number; agentRate: number }) {
   const flow = codes.length > 0 && codes.every(inFlow);
   const rateText = `${agentRate}%`;
 
   if (!flow) {
-    const commission = (received * agentRate) / PERCENT;
+    const payable = codes.reduce((s, c) => s + c.vendor_payable, 0);
+    const vendorCommission = codes.reduce((s, c) => s + c.vendor_commission, 0);
+    const gross = grossFor(received, agentRate);
     return (
-      <div className="rounded-lg border border-line bg-mist/40 p-3">
+      <div className="grid grid-cols-1 gap-4 rounded-lg border border-line bg-mist/40 p-3 sm:grid-cols-2">
         <Lines
-          title="Formula"
+          title="Expected on these UPS codes"
           lines={[
-            { label: "Amount", value: received },
-            { label: `Agent commission (${rateText})`, value: commission, sign: "-" },
-            { label: "Net cash", value: received - commission, sign: "=", strong: true },
+            { label: "Vendor payable (with GST, after TDS)", value: payable },
+            { label: "Vendor commission", value: vendorCommission, sign: "-" },
+            { label: "To come back", value: payable - vendorCommission, sign: "=", strong: true },
+          ]}
+        />
+        <Lines
+          title="This receipt"
+          lines={[
+            { label: "Cash received", value: received },
+            { label: `Agent commission (${rateText})`, value: gross === null ? null : gross - received, sign: "+" },
+            { label: "Amount paid to vendor (against UPS)", value: gross, sign: "=", strong: true },
           ]}
         />
       </div>

@@ -1254,8 +1254,12 @@ export interface UpsCode {
   gross_received?: number | null;
   /** Flow vendors only: the percent of what it was paid that the vendor keeps. */
   cash_return_fee_rate?: number | null;
-  /** The vendor's bills on this code, with GST and after TDS, less the vendor's commission. */
+  /** The vendor's bills on this code with GST and after TDS, the vendor's commission, and the two subtracted. */
+  vendor_payable: number;
+  vendor_commission: number;
   payable_less_commission: number;
+  /** Cash received so far plus the agents' commission on it: what counts against the receipt limit. */
+  received_with_commission: number;
 }
 
 /** Someone who carries cash. The built-in Group Co agent earns no commission. */
