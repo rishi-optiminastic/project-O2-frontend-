@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
 import { formatINR } from "@/lib/utils";
 import { NUMBER_RULES, TEXT_MAX, indiaToday } from "@/lib/validation";
-import { api, ApiError, type CashAgent, type CashEntry, type UpsCode } from "@/lib/api";
+import { api, ApiError, type CashAgent, type CashEntry, type PayeeAgent, type UpsCode } from "@/lib/api";
 import { CashBreakdown, grossFor, inFlow, leftOn, receiptLimit } from "@/components/portal/cash/CashBreakdown";
 
 type Direction = "IN" | "OUT";
@@ -26,7 +26,8 @@ function splitEqually(amount: number, count: number): number[] {
 }
 
 /**
- * Record a cash receipt or cash outward, through a cash agent, against UPS codes.
+ * Record a cash receipt (through a cash agent) or cash outward (paid to an agent from the Agents
+ * page), against UPS codes.
  *
  * A receipt names the vendor the cash came from and lists only that vendor's UPS codes. The
  * amount is divided equally over the codes chosen, and no code can carry more cash each way
@@ -48,10 +49,13 @@ export function CashForm({
 }) {
   const isIn = direction === "IN";
   const { data: codes } = useApi<UpsCode[]>(open ? "/cash/codes" : null);
-  const { data: agents } = useApi<CashAgent[]>(open ? "/cash/agents" : null);
+  // A receipt is carried by a cash agent; cash paid out goes to an agent from the Agents page.
+  const { data: cashAgents } = useApi<CashAgent[]>(open && isIn ? "/cash/agents" : null);
+  const { data: payees } = useApi<PayeeAgent[]>(open && !isIn ? "/cash/payee-agents" : null);
   const [date, setDate] = useState(indiaToday());
   const [amount, setAmount] = useState(replaces ? String(replaces.amount) : "");
-  const [agentId, setAgentId] = useState(replaces?.cash_agent_id != null ? String(replaces.cash_agent_id) : "");
+  const replacedAgent = isIn ? replaces?.cash_agent_id : replaces?.agent_id;
+  const [agentId, setAgentId] = useState(replacedAgent != null ? String(replacedAgent) : "");
   const [vendorId, setVendorId] = useState(replaces?.vendor_id != null ? String(replaces.vendor_id) : "");
   const [chosen, setChosen] = useState<number[]>(replaces ? replaces.lines.map((l) => l.assignment_id) : []);
   const [note, setNote] = useState(replaces?.note ?? "");
@@ -80,8 +84,12 @@ export function CashForm({
   const activeProject =
     projectId || (replacedProject !== undefined ? String(replacedProject) : projects.length === 1 ? projects[0].value : "");
   const shownCodes = isIn ? vendorCodes.filter((c) => String(c.project_id) === activeProject) : codes;
-  const activeAgents = (agents ?? []).filter((a) => a.is_active);
-  const agent = activeAgents.find((a) => String(a.id) === agentId);
+  const agentsLoaded = isIn ? cashAgents !== null : payees !== null;
+  const agentOptions = isIn
+    ? (cashAgents ?? []).filter((a) => a.is_active).map((a) => ({ value: String(a.id), label: `${a.name} · ${a.commission_rate}%` }))
+    : (payees ?? []).map((a) => ({ value: String(a.id), label: a.name }));
+  // Only a cash agent who carries a receipt earns a commission on it.
+  const agent = isIn ? (cashAgents ?? []).find((a) => a.is_active && String(a.id) === agentId) : undefined;
 
   const value = Number(amount) || 0;
   const agentRate = agent?.commission_rate ?? 0;
@@ -131,7 +139,8 @@ export function CashForm({
         entry_date: date,
         amount: value,
         assignment_ids: chosen,
-        cash_agent_id: Number(agentId),
+        cash_agent_id: isIn ? Number(agentId) : null,
+        agent_id: isIn ? null : Number(agentId),
         vendor_id: isIn ? Number(vendorId) : null,
         note: note.trim() || null,
         replaces_entry_id: replaces?.id ?? null,
@@ -159,7 +168,7 @@ export function CashForm({
           ? "The earlier entry is voided. Check the details and record the corrected one."
           : isIn
           ? "Cash received from a vendor through an agent, against that vendor's UPS codes."
-          : "Cash paid out through an agent, against one or more UPS codes."
+          : "Cash paid out to an agent (from the Agents page), against one or more UPS codes."
       }
     >
       <form onSubmit={onSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -167,8 +176,10 @@ export function CashForm({
           <Select
             value={agentId}
             onValueChange={setAgentId}
-            placeholder={agents ? (activeAgents.length ? "Who carried the cash?" : "No agent yet") : "Loading agents…"}
-            options={activeAgents.map((a) => ({ value: String(a.id), label: `${a.name} · ${a.commission_rate}%` }))}
+            placeholder={
+              agentsLoaded ? (agentOptions.length ? (isIn ? "Who carried the cash?" : "Paid to which agent?") : "No agent yet") : "Loading agents…"
+            }
+            options={agentOptions}
           />
         </Field>
         {isIn ? (
@@ -212,7 +223,6 @@ export function CashForm({
                   ? `${over.code} can take only ${formatINR(leftOn(over, direction))} more gross: the vendor was paid ${formatINR(over.paid_to_vendor ?? 0)} and ${formatINR(over.gross_received ?? 0)} has come back. Lower the amount or choose more UPS codes.`
                   : `${over.code} has only ${formatINR(leftOn(over, direction))} left of its ${formatINR(isIn ? receiptLimit(over) : over.agreed_cost)} limit${isIn ? ", counting the cash with the agent's commission" : ""}. Lower the amount or choose more UPS codes.`
                 : `Divided equally: ${formatINR(value / chosen.length)} on each of ${chosen.length} UPS code${chosen.length === 1 ? "" : "s"}.`}
-              {!over && !isIn && agent && agent.commission_rate > 0 && ` ${agent.name}'s commission: ${formatINR((value * agent.commission_rate) / 100)}.`}
             </p>
           )}
           {isIn && chosenCodes.length > 0 && (

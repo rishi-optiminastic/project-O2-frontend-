@@ -1262,6 +1262,13 @@ export interface UpsCode {
   received_with_commission: number;
 }
 
+/** An agent from the Agents page that cash can be paid out to. */
+export interface PayeeAgent {
+  id: number;
+  name: string;
+  commission_rate: number;
+}
+
 /** Someone who carries cash. The built-in Group Co agent earns no commission. */
 export interface CashAgent {
   id: number;
@@ -1279,7 +1286,9 @@ export interface CashEntry {
   entry_date: string;
   amount: number;
   cash_agent_id: number | null;
-  /** The cash agent, or the referral agent on an entry made before cash agents. */
+  /** Cash paid out: the agent (from the Agents page) it was paid to. */
+  agent_id: number | null;
+  /** The cash agent, or the agent from the Agents page the cash was paid out to. */
   agent_name: string | null;
   commission_rate: number;
   commission_amount: number;
