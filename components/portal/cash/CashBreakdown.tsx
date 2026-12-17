@@ -26,7 +26,16 @@ export function grossFor(received: number, agentRate: number): number | null {
  */
 export function leftOn(code: UpsCode, direction: "IN" | "OUT"): number {
   if (direction === "IN" && inFlow(code)) return Math.max((code.paid_to_vendor ?? 0) - (code.gross_received ?? 0), 0);
-  return Math.max(code.agreed_cost - (direction === "IN" ? code.cash_received : code.cash_paid), 0);
+  if (direction === "IN") return Math.max(receiptLimit(code) - code.cash_received, 0);
+  return Math.max(code.agreed_cost - code.cash_paid, 0);
+}
+
+/**
+ * The most cash a code can receive: its amount before GST, or what the vendor's bills charge on it
+ * with GST and after TDS, less the vendor's commission, when that is higher. Matches the server.
+ */
+export function receiptLimit(code: UpsCode): number {
+  return Math.max(code.agreed_cost, code.payable_less_commission);
 }
 
 type Line = { label: string; value: number | null; sign?: "-" | "="; strong?: boolean };

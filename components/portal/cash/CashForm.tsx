@@ -10,7 +10,7 @@ import { useApi } from "@/lib/useApi";
 import { formatINR } from "@/lib/utils";
 import { NUMBER_RULES, TEXT_MAX, indiaToday } from "@/lib/validation";
 import { api, ApiError, type CashAgent, type CashEntry, type UpsCode } from "@/lib/api";
-import { CashBreakdown, grossFor, inFlow, leftOn } from "@/components/portal/cash/CashBreakdown";
+import { CashBreakdown, grossFor, inFlow, leftOn, receiptLimit } from "@/components/portal/cash/CashBreakdown";
 
 type Direction = "IN" | "OUT";
 
@@ -210,7 +210,7 @@ export function CashForm({
               {over
                 ? isIn && inFlow(over)
                   ? `${over.code} can take only ${formatINR(leftOn(over, direction))} more gross: the vendor was paid ${formatINR(over.paid_to_vendor ?? 0)} and ${formatINR(over.gross_received ?? 0)} has come back. Lower the amount or choose more UPS codes.`
-                  : `${over.code} has only ${formatINR(leftOn(over, direction))} left of its ${formatINR(over.agreed_cost)} amount. Lower the amount or choose more UPS codes.`
+                  : `${over.code} has only ${formatINR(leftOn(over, direction))} left of its ${formatINR(isIn ? receiptLimit(over) : over.agreed_cost)} limit. Lower the amount or choose more UPS codes.`
                 : `Divided equally: ${formatINR(value / chosen.length)} on each of ${chosen.length} UPS code${chosen.length === 1 ? "" : "s"}.`}
               {!over && !isIn && agent && agent.commission_rate > 0 && ` ${agent.name}'s commission: ${formatINR((value * agent.commission_rate) / 100)}.`}
             </p>
@@ -317,9 +317,9 @@ function UpsPicker({
                   </span>
                   <span className="flex shrink-0 flex-col items-end text-xs tabular-nums">
                     {direction === "IN" && (
-                      <span className="font-medium text-foreground" title="Net paid to the vendor on this code, less the vendor's commission">
-                        {formatINR(c.net_paid_less_commission)}
-                        <span className="font-normal text-ink-40"> net paid - commission</span>
+                      <span className="font-medium text-foreground" title="The vendor's invoices on this code, with GST and after TDS, less the vendor's commission">
+                        {formatINR(c.payable_less_commission)}
+                        <span className="font-normal text-ink-40"> payable - commission</span>
                       </span>
                     )}
                     <span className={left <= 0 ? "text-danger" : "text-secondary"}>{left <= 0 ? "Full" : `${formatINR(left)} left`}</span>
