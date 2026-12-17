@@ -1,6 +1,6 @@
 "use client";
 
-import { formatINR } from "@/lib/utils";
+import { formatINR, formatRupees } from "@/lib/utils";
 import type { UpsCode } from "@/lib/api";
 
 const PERCENT = 100;
@@ -17,6 +17,16 @@ export function inFlow(code: UpsCode): boolean {
 export function grossFor(received: number, agentRate: number): number | null {
   if (agentRate >= PERCENT) return null;
   return (received * PERCENT) / (PERCENT - agentRate);
+}
+
+/**
+ * The gross for cash outside the settlement flow, which is recorded in whole rupees: the cash
+ * received to the nearest rupee, plus the agent's commission on it to the nearest rupee.
+ */
+export function rupeeGross(received: number, agentRate: number): number | null {
+  const cash = Math.round(received);
+  const gross = grossFor(cash, agentRate);
+  return gross === null ? null : cash + Math.round(gross - cash);
 }
 
 /**
@@ -40,7 +50,7 @@ export function receiptLimit(code: UpsCode): number {
 
 type Line = { label: string; value: number | null; sign?: "+" | "-" | "="; strong?: boolean };
 
-function Lines({ title, lines }: { title: string; lines: Line[] }) {
+function Lines({ title, lines, format = formatINR }: { title: string; lines: Line[]; format?: (value: number) => string }) {
   return (
     <div className="flex flex-col gap-1">
       <p className="text-xs tracking-eyebrow text-secondary">{title}</p>
@@ -51,7 +61,7 @@ function Lines({ title, lines }: { title: string; lines: Line[] }) {
               {l.sign && <span className="mr-1.5 inline-block w-3 text-ink-40">{l.sign === "-" ? "−" : l.sign}</span>}
               {l.label}
             </dt>
-            <dd className={"tabular-nums " + (l.strong ? "font-medium" : "")}>{l.value === null ? "-" : formatINR(l.value)}</dd>
+            <dd className={"tabular-nums " + (l.strong ? "font-medium" : "")}>{l.value === null ? "-" : format(l.value)}</dd>
           </div>
         ))}
       </dl>
@@ -67,7 +77,7 @@ function Lines({ title, lines }: { title: string; lines: Line[] }) {
  * amount typed is the cash that arrived, from which the gross and the agent's commission follow.
  * Any other vendor: the vendor's payable on the codes (with GST, after TDS) less its commission is what
  * comes back; the cash received plus the agent's commission (received / (100 - rate) x 100) is the
- * amount paid to the vendor against the codes, as the server works it out.
+ * amount paid to the vendor against the codes, each to the nearest rupee, as the server records it.
  */
 export function CashBreakdown({ codes, received, agentRate }: { codes: UpsCode[]; received: number; agentRate: number }) {
   const flow = codes.length > 0 && codes.every(inFlow);
@@ -76,11 +86,14 @@ export function CashBreakdown({ codes, received, agentRate }: { codes: UpsCode[]
   if (!flow) {
     const payable = codes.reduce((s, c) => s + c.vendor_payable, 0);
     const vendorCommission = codes.reduce((s, c) => s + c.vendor_commission, 0);
-    const gross = grossFor(received, agentRate);
+    // Recorded in whole rupees: the cash and the agent's commission each to the nearest rupee.
+    const cash = Math.round(received);
+    const gross = rupeeGross(received, agentRate);
     return (
       <div className="grid grid-cols-1 gap-4 rounded-lg border border-line bg-mist/40 p-3 sm:grid-cols-2">
         <Lines
           title="Expected on these UPS codes"
+          format={formatRupees}
           lines={[
             { label: "Vendor payable (with GST, after TDS)", value: payable },
             { label: "Vendor commission", value: vendorCommission, sign: "-" },
@@ -89,9 +102,10 @@ export function CashBreakdown({ codes, received, agentRate }: { codes: UpsCode[]
         />
         <Lines
           title="This receipt"
+          format={formatRupees}
           lines={[
-            { label: "Cash received", value: received },
-            { label: `Agent commission (${rateText})`, value: gross === null ? null : gross - received, sign: "+" },
+            { label: "Cash received", value: cash },
+            { label: `Agent commission (${rateText})`, value: gross === null ? null : gross - cash, sign: "+" },
             { label: "Amount paid to vendor (against UPS)", value: gross, sign: "=", strong: true },
           ]}
         />

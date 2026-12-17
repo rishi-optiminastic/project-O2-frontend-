@@ -7,10 +7,10 @@ import { Modal, ModalFooter } from "@/components/portal/Modal";
 import { Select } from "@/components/portal/Select";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
-import { formatINR } from "@/lib/utils";
+import { formatINR, formatRupees } from "@/lib/utils";
 import { NUMBER_RULES, TEXT_MAX, indiaToday } from "@/lib/validation";
 import { api, ApiError, type CashAgent, type CashEntry, type PayeeAgent, type UpsCode } from "@/lib/api";
-import { CashBreakdown, grossFor, inFlow, leftOn, receiptLimit } from "@/components/portal/cash/CashBreakdown";
+import { CashBreakdown, grossFor, inFlow, leftOn, receiptLimit, rupeeGross } from "@/components/portal/cash/CashBreakdown";
 
 type Direction = "IN" | "OUT";
 
@@ -18,6 +18,13 @@ type Direction = "IN" | "OUT";
 const PAISA_TOLERANCE = 0.005;
 
 /** The server's equal split, in paise: the first shares take any leftover paise. */
+/** Whole-rupee amount in equal whole-rupee shares; the first shares take any leftover rupees. */
+function splitRupees(amount: number, count: number): number[] {
+  const base = Math.floor(amount / count);
+  const extra = amount - base * count;
+  return Array.from({ length: count }, (_, i) => base + (i < extra ? 1 : 0));
+}
+
 function splitEqually(amount: number, count: number): number[] {
   const paise = Math.round(amount * 100);
   const base = Math.floor(paise / count);
@@ -91,13 +98,20 @@ export function CashForm({
   // Only a cash agent who carries a receipt earns a commission on it.
   const agent = isIn ? (cashAgents ?? []).find((a) => a.is_active && String(a.id) === agentId) : undefined;
 
-  const value = Number(amount) || 0;
+  const typed = Number(amount) || 0;
   const agentRate = agent?.commission_rate ?? 0;
   const byId = new Map((codes ?? []).map((c) => [c.id, c]));
   const chosenCodes = chosen.map((id) => byId.get(id)).filter((c): c is UpsCode => c !== undefined);
-  const shares = chosen.length && value > 0 ? splitEqually(value, chosen.length) : [];
+  // A cash-flow vendor's receipt keeps paise for its settlement; all other cash is recorded to the nearest rupee.
+  const keepsPaise = isIn && chosenCodes.length > 0 && chosenCodes.every(inFlow);
+  const value = keepsPaise ? typed : Math.round(typed);
+  const shares = chosen.length && value > 0 ? (keepsPaise ? splitEqually : splitRupees)(value, chosen.length) : [];
+  // On a receipt the gross (cash + agent commission) counts against a code, in the same proportion per share.
+  const wholeGross = rupeeGross(value, agentRate);
+  const grossRatio = wholeGross === null || value === 0 ? Infinity : wholeGross / value;
   /** What a share takes off a code's left: on a receipt, the gross it stands for (cash + agent commission). */
-  const usedBy = (share: number) => (isIn ? grossFor(share, agentRate) ?? Infinity : share);
+  const usedBy = (share: number) =>
+    !isIn ? share : keepsPaise ? grossFor(share, agentRate) ?? Infinity : share * grossRatio;
   // The first chosen code whose share takes it past what is left on it.
   const overIndex = shares.findIndex((share, i) => {
     const code = byId.get(chosen[i]);
@@ -222,7 +236,7 @@ export function CashForm({
                 ? isIn && inFlow(over)
                   ? `${over.code} can take only ${formatINR(leftOn(over, direction))} more gross: the vendor was paid ${formatINR(over.paid_to_vendor ?? 0)} and ${formatINR(over.gross_received ?? 0)} has come back. Lower the amount or choose more UPS codes.`
                   : `${over.code} has only ${formatINR(leftOn(over, direction))} left of its ${formatINR(isIn ? receiptLimit(over) : over.agreed_cost)} limit${isIn ? ", counting the cash with the agent's commission" : ""}. Lower the amount or choose more UPS codes.`
-                : `Divided equally: ${formatINR(value / chosen.length)} on each of ${chosen.length} UPS code${chosen.length === 1 ? "" : "s"}.`}
+                : `${keepsPaise || value === typed ? "" : `Recorded as ${formatRupees(value)} (nearest rupee). `}Divided equally: ${(keepsPaise ? formatINR : formatRupees)(shares[0] ?? 0)} on each of ${chosen.length} UPS code${chosen.length === 1 ? "" : "s"}.`}
             </p>
           )}
           {isIn && chosenCodes.length > 0 && (

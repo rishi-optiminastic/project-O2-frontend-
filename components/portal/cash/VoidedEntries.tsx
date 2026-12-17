@@ -1,7 +1,7 @@
 "use client";
 
 import { Cell, Row, Table } from "@/components/portal/ui";
-import { formatDate, formatINR } from "@/lib/utils";
+import { formatDate, formatRupees } from "@/lib/utils";
 import type { CashEntry } from "@/lib/api";
 
 /** Voided entries, with who voided them, when and why. */
@@ -17,7 +17,7 @@ export function VoidedEntries({ rows }: { rows: CashEntry[] }) {
             <Cell className="font-mono text-xs">#{e.id}</Cell>
             <Cell className="text-ink-40">{formatDate(e.entry_date)}</Cell>
             <Cell>{e.agent_name ?? "-"}</Cell>
-            <Cell className="tabular-nums line-through">{formatINR(e.amount)}</Cell>
+            <Cell className="tabular-nums line-through">{formatRupees(e.amount)}</Cell>
             <Cell className="text-secondary">
               {e.voided_by_name ?? "-"}
               {e.voided_at && <span className="block text-xs text-ink-40">{formatDate(e.voided_at)}</span>}

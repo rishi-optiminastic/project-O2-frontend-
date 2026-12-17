@@ -17,6 +17,11 @@ export function formatINR(value: number, opts?: Intl.NumberFormatOptions) {
   }).format(value);
 }
 
+/** Rupees to the nearest whole rupee, e.g. ₹1,002: how cash amounts are recorded and shown. */
+export function formatRupees(value: number) {
+  return formatINR(Math.round(value), { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+}
+
 /** Compact number, e.g. 1.2k / 3.4M. */
 export function formatCompact(value: number) {
   return new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 }).format(

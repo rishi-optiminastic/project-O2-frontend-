@@ -16,9 +16,9 @@ import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
 import { useMonth, withMonth } from "@/lib/month";
-import { formatDate, formatINR } from "@/lib/utils";
+import { formatDate, formatINR, formatRupees } from "@/lib/utils";
 import { taxSplit } from "@/lib/invoice";
-import { cashEntriesPath, formatDecimal, type CashEntry, type CashMonth, type UpsCode } from "@/lib/api";
+import { cashEntriesPath, type CashEntry, type CashMonth, type UpsCode } from "@/lib/api";
 import { CASH_RECORD_ROLES, HISTORY_ROLES } from "@/lib/rbac";
 
 type View = "overview" | "IN" | "OUT" | "agents";
@@ -66,7 +66,7 @@ function CashOverview() {
   const rows = data ?? [];
   const now = rows[rows.length - 1];
   const sum = (key: keyof Omit<CashMonth, "month">) => rows.reduce((s, r) => s + r[key], 0);
-  const dash = (v: number) => (loading && !data ? "—" : formatINR(v));
+  const dash = (v: number) => (loading && !data ? "—" : formatRupees(v));
 
   return (
     <div className="flex flex-col gap-6">
@@ -77,9 +77,9 @@ function CashOverview() {
           value={dash(now?.invoice_total ?? 0)}
           sub={`${now ? monthLabel(now.month) : "This month"} · ${taxSplit(now?.invoice_taxable ?? 0, now?.invoice_gst ?? 0)}`}
         />
-        <MetricCard label="Cash received" tone="success" value={dash(now?.cash_received ?? 0)} sub={`This month · ${formatINR(sum("cash_received"))} in 12 months`} />
-        <MetricCard label="Cash paid out (incl. handovers)" tone="warning" value={dash(now?.cash_paid ?? 0)} sub={`This month · ${formatINR(sum("cash_paid"))} in 12 months`} />
-        <MetricCard label="Of which handed to agents" tone="info" value={dash(now?.handed_to_agents ?? 0)} sub={`This month · ${formatINR(sum("handed_to_agents"))} in 12 months`} />
+        <MetricCard label="Cash received" tone="success" value={dash(now?.cash_received ?? 0)} sub={`This month · ${formatRupees(sum("cash_received"))} in 12 months`} />
+        <MetricCard label="Cash paid out (incl. handovers)" tone="warning" value={dash(now?.cash_paid ?? 0)} sub={`This month · ${formatRupees(sum("cash_paid"))} in 12 months`} />
+        <MetricCard label="Of which handed to agents" tone="info" value={dash(now?.handed_to_agents ?? 0)} sub={`This month · ${formatRupees(sum("handed_to_agents"))} in 12 months`} />
       </div>
 
       {loading && !data ? (
@@ -93,10 +93,10 @@ function CashOverview() {
               <Cell className="tabular-nums font-medium">{formatINR(r.invoice_total)}</Cell>
               <Cell className="tabular-nums text-ink-40">{formatINR(r.invoice_taxable)}</Cell>
               <Cell className="tabular-nums text-ink-40">{formatINR(r.invoice_gst)}</Cell>
-              <Cell className="tabular-nums">{formatINR(r.cash_received)}</Cell>
-              <Cell className="tabular-nums">{formatINR(r.cash_paid)}</Cell>
-              <Cell className="tabular-nums">{formatINR(r.handed_to_agents)}</Cell>
-              <Cell className={`tabular-nums font-medium ${netCash(r) < 0 ? "text-danger" : ""}`}>{formatINR(netCash(r))}</Cell>
+              <Cell className="tabular-nums">{formatRupees(r.cash_received)}</Cell>
+              <Cell className="tabular-nums">{formatRupees(r.cash_paid)}</Cell>
+              <Cell className="tabular-nums">{formatRupees(r.handed_to_agents)}</Cell>
+              <Cell className={`tabular-nums font-medium ${netCash(r) < 0 ? "text-danger" : ""}`}>{formatRupees(netCash(r))}</Cell>
             </Row>
           ))}
           <Row>
@@ -105,10 +105,10 @@ function CashOverview() {
             <Cell className="tabular-nums font-medium">{formatINR(sum("invoice_total"))}</Cell>
             <Cell className="tabular-nums text-ink-40">{formatINR(sum("invoice_taxable"))}</Cell>
             <Cell className="tabular-nums text-ink-40">{formatINR(sum("invoice_gst"))}</Cell>
-            <Cell className="tabular-nums font-medium">{formatINR(sum("cash_received"))}</Cell>
-            <Cell className="tabular-nums font-medium">{formatINR(sum("cash_paid"))}</Cell>
-            <Cell className="tabular-nums font-medium">{formatINR(sum("handed_to_agents"))}</Cell>
-            <Cell className="tabular-nums font-medium">{formatINR(sum("cash_received") - sum("cash_paid"))}</Cell>
+            <Cell className="tabular-nums font-medium">{formatRupees(sum("cash_received"))}</Cell>
+            <Cell className="tabular-nums font-medium">{formatRupees(sum("cash_paid"))}</Cell>
+            <Cell className="tabular-nums font-medium">{formatRupees(sum("handed_to_agents"))}</Cell>
+            <Cell className="tabular-nums font-medium">{formatRupees(sum("cash_received") - sum("cash_paid"))}</Cell>
           </Row>
         </Table>
       )}
@@ -157,7 +157,7 @@ function CashEntries({ direction }: { direction: "IN" | "OUT" }) {
           <MetricCard
             label={isIn ? "Cash received" : "Cash paid out"}
             tone={isIn ? "success" : "warning"}
-            value={loading && !data ? "—" : formatINR(total)}
+            value={loading && !data ? "—" : formatRupees(total)}
             sub={`${rows.length} entr${rows.length === 1 ? "y" : "ies"}`}
           />
           <MetricCard
@@ -182,16 +182,16 @@ function CashEntries({ direction }: { direction: "IN" | "OUT" }) {
                 <div className="flex flex-col gap-0.5">
                   {e.lines.map((l) => (
                     <span key={l.assignment_id} className="text-xs">
-                      <span className="font-mono">{l.code}</span> <span className="text-ink-40">{formatINR(l.amount)}</span>
+                      <span className="font-mono">{l.code}</span> <span className="text-ink-40">{formatRupees(l.amount)}</span>
                     </span>
                   ))}
                   {e.replaces_entry_id && <span className="text-xs text-ink-40">Replaces #{e.replaces_entry_id}</span>}
                 </div>
               </Cell>
-              <Cell className="tabular-nums font-medium">{formatINR(e.amount)}</Cell>
-              {isIn && <Cell className="tabular-nums text-secondary">{e.gross_amount === null ? "-" : formatDecimal(String(e.gross_amount))}</Cell>}
+              <Cell className="tabular-nums font-medium">{formatRupees(e.amount)}</Cell>
+              {isIn && <Cell className="tabular-nums text-secondary">{e.gross_amount === null ? "-" : formatRupees(e.gross_amount)}</Cell>}
               <Cell className="tabular-nums text-secondary">
-                {e.commission_amount > 0 ? `${formatINR(e.commission_amount)} (${e.commission_rate}%)` : "-"}
+                {e.commission_amount > 0 ? `${formatRupees(e.commission_amount)} (${e.commission_rate}%)` : "-"}
               </Cell>
               <Cell className="max-w-[220px] truncate text-secondary">{e.note || "-"}</Cell>
               {canVoid && (
