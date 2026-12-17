@@ -315,8 +315,14 @@ function UpsPicker({
                       {c.project_title} · {c.service_title} · {c.vendor_name}
                     </span>
                   </span>
-                  <span className={`shrink-0 text-xs tabular-nums ${left <= 0 ? "text-danger" : "text-secondary"}`}>
-                    {left <= 0 ? "Full" : `${formatINR(left)} left`}
+                  <span className="flex shrink-0 flex-col items-end text-xs tabular-nums">
+                    {direction === "IN" && (
+                      <span className="font-medium text-foreground" title="Net paid to the vendor on this code, less the vendor's commission">
+                        {formatINR(c.net_paid_less_commission)}
+                        <span className="font-normal text-ink-40"> net paid - commission</span>
+                      </span>
+                    )}
+                    <span className={left <= 0 ? "text-danger" : "text-secondary"}>{left <= 0 ? "Full" : `${formatINR(left)} left`}</span>
                   </span>
                 </label>
               );

@@ -1254,6 +1254,8 @@ export interface UpsCode {
   gross_received?: number | null;
   /** Flow vendors only: the percent of what it was paid that the vendor keeps. */
   cash_return_fee_rate?: number | null;
+  /** Released payouts on this code less the vendor's commission on them: the cash to come back. */
+  net_paid_less_commission: number;
 }
 
 /** Someone who carries cash. The built-in Group Co agent earns no commission. */
