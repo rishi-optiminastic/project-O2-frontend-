@@ -10,6 +10,7 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>;
   signup: (name: string, email: string, password: string) => Promise<void>;
   acceptInvite: (token: string, password: string, name?: string) => Promise<void>;
+  resetPassword: (token: string, password: string) => Promise<void>;
   logout: () => void;
   hasRole: (...roles: Role[]) => boolean;
 }
@@ -87,6 +88,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [enterWithToken],
   );
 
+  const resetPassword = useCallback(
+    async (token: string, password: string) => {
+      const { access_token } = await api.post<{ access_token: string }>(`/auth/reset-password/${token}`, { password });
+      await enterWithToken(access_token);
+    },
+    [enterWithToken],
+  );
+
   const logout = useCallback(() => {
     setToken(null);
     setUser(null);
@@ -96,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const hasRole = useCallback((...roles: Role[]) => !!user && roles.includes(user.role), [user]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, acceptInvite, logout, hasRole }}>
+    <AuthContext.Provider value={{ user, loading, login, signup, acceptInvite, resetPassword, logout, hasRole }}>
       {children}
     </AuthContext.Provider>
   );

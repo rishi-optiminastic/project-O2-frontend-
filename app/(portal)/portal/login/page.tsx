@@ -80,6 +80,12 @@ export default function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
             />
           </Field>
+          <Link
+            href={email ? `/portal/forgot-password?email=${encodeURIComponent(email)}` : "/portal/forgot-password"}
+            className="-mt-2 self-end text-sm font-light text-secondary underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Forgot password?
+          </Link>
 
           {error && <p className="text-sm text-danger">⚠ {error}</p>}
 
