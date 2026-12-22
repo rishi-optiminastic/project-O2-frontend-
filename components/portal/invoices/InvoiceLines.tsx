@@ -1,6 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { inputClass } from "@/components/portal/ui";
+import { Button } from "@/components/ui/Button";
+import { divideEqually } from "@/lib/split";
 import { formatINR } from "@/lib/utils";
 import { NUMBER_RULES, TEXT_MAX } from "@/lib/validation";
 import type { InvoiceLine, InvoiceLineInput, Project } from "@/lib/api";
@@ -55,6 +58,22 @@ export function LinesEditor({
     onChange({ ...drafts, [serviceId]: { ...current, [key]: value } });
   }
 
+  const [total, setTotal] = useState("");
+  const totalValue = Number(total);
+  const canDivide = Number.isFinite(totalValue) && totalValue > 0;
+
+  /** Put an equal share of the typed total on every service, keeping each description. */
+  function divide() {
+    if (!canDivide) return;
+    const shares = divideEqually(totalValue, project.services.map((s) => String(s.id)));
+    const next: LineDrafts = { ...drafts };
+    for (const s of project.services) {
+      const current = drafts[s.id] ?? { amount: "", description: "" };
+      next[s.id] = { ...current, amount: (shares.get(String(s.id)) ?? 0).toFixed(2) };
+    }
+    onChange(next);
+  }
+
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-2 text-xs tracking-eyebrow text-secondary">
@@ -62,6 +81,22 @@ export function LinesEditor({
           ? "Amount per service, GST is added on top (leave empty to skip a service)"
           : "Amount, GST is added on top"}
       </legend>
+      {project.services.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            aria-label="Total amount in rupees to divide equally across the services"
+            {...NUMBER_RULES.money}
+            required={false}
+            value={total}
+            onChange={(e) => setTotal(e.target.value)}
+            placeholder="₹ Total to divide"
+            className={`${inputClass} w-44 tabular-nums`}
+          />
+          <Button type="button" size="sm" variant="secondary" magnetic={false} disabled={!canDivide} onClick={divide}>
+            Divide equally across {project.services.length} services
+          </Button>
+        </div>
+      )}
       <div className="flex flex-col divide-y divide-line/60 rounded-2xl border border-line">
         {project.services.map((s) => (
           <div key={s.id} className="flex flex-col gap-2 p-3">

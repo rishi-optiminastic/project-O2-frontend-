@@ -10,6 +10,7 @@ import { PixelBarChart } from "@/components/charts/PixelBarChart";
 import { AnimatedNumber } from "@/components/portal/AnimatedNumber";
 import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
+import { APPROVALS_VIEW_ROLES } from "@/lib/rbac";
 import { formatINR } from "@/lib/utils";
 import { fadeUp, stagger } from "@/lib/motion";
 import type { DashboardSummary, CashflowPoint, ProfitOverview, Role } from "@/lib/api";
@@ -24,6 +25,8 @@ const RANGES = ["Weekly", "Monthly", "Yearly"] as const;
 
 /** The payout status that waits on each approver's stage (ApprovalStatus in the backend). */
 const STAGE_STATUS_BY_ROLE: Partial<Record<Role, string>> = {
+  COORDINATOR: "Submitted for OM Approval",
+  COMPLIANCE_MANAGER: "Submitted for CM Approval",
   FINANCE_MANAGER: "Submitted for Head of Finance Approval",
   CFO: "Submitted for CFO Approval",
   ADMIN_CEO: "Submitted for CEO Approval",
@@ -32,7 +35,7 @@ type Range = (typeof RANGES)[number];
 
 export default function DashboardPage() {
   const { user, hasRole } = useAuth();
-  const canApprovals = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
+  const canApprovals = hasRole(...APPROVALS_VIEW_ROLES);
   const [month] = useMonth();
   const { data, loading } = useApi<DashboardSummary>(withMonth("/dashboard/summary", month));
   // Profit and its alerts: the CEO (who is alerted) and the CFO.

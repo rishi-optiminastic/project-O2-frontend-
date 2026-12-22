@@ -11,6 +11,7 @@ import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
 import { GROUP_COMPANY_ROLES } from "@/components/portal/vendors/VendorFields";
 import { formatINR } from "@/lib/utils";
+import { divideEqually } from "@/lib/split";
 import { api, ApiError, type ProjectDetail, type Vendor } from "@/lib/api";
 import { NUMBER_RULES, TEXT_MAX } from "@/lib/validation";
 
@@ -163,6 +164,19 @@ export function AssignVendorsPanel({
     if (all.some((r) => r.key !== row.key && r.vendor_id === vendorId && r.cost.trim() !== "")) return {};
     return { cost: ((project.contract_value * rate) / PERCENT).toFixed(2) };
   }
+  // Rows whose cost "Divide equally" may set: a vendor chosen and not a locked group company.
+  const splittable = mapped.filter((r) => !r.locked);
+  const lockedCost = mapped.filter((r) => r.locked).reduce((s, r) => s + num(r.cost), 0);
+  const toDivide = budgetValue - lockedCost;
+  const canDivide = splittable.length > 0 && toDivide > 0;
+
+  /** Share the vendor budget (less any locked group company costs) equally over the mapped vendors. */
+  function divideBudget() {
+    if (!canDivide) return;
+    const shares = divideEqually(toDivide, splittable.map((r) => r.key));
+    setRows((all) => all.map((r) => (shares.has(r.key) ? { ...r, cost: (shares.get(r.key) ?? 0).toFixed(2) } : r)));
+  }
+
   function removeRow(key: string) {
     setRows((all) => {
       const row = all.find((r) => r.key === key);
@@ -227,6 +241,18 @@ export function AssignVendorsPanel({
           })}
         </div>
         <Totals mapped={servicesMapped} total={project.services.length} committed={committed} budget={num(budget)} />
+        {splittable.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" variant="secondary" magnetic={false} disabled={!canDivide} onClick={divideBudget}>
+              Divide budget equally
+            </Button>
+            <span className="text-xs text-ink-40">
+              {canDivide
+                ? `${formatINR(toDivide)} over ${splittable.length} vendors`
+                : "Set a vendor budget first"}
+            </span>
+          </div>
+        )}
       </fieldset>
 
       <div className="sm:col-span-3">

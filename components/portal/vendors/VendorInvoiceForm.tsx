@@ -13,6 +13,9 @@ import { interstateFromGstin } from "@/components/portal/invoices/InvoiceLines";
 import { BillFilePicker } from "@/components/portal/vendors/BillFilePicker";
 import { invoiceMismatches } from "@/components/portal/vendors/invoiceMatch";
 
+/** Half a paisa: amounts closer than this to the limit count as within it. */
+const PAISA = 0.005;
+
 /**
  * Record a vendor's bill against the vendor's UPS codes (unique project service codes).
  * A bill covers one project; it charges one or more of the vendor's codes there, and its
@@ -174,8 +177,9 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
   }
 
   const amount = +lines.reduce((s, l) => s + l.amount, 0).toFixed(2);
+  // A code with an agreed cost may not be billed past what is left of it (the server refuses too).
   const overruns = lines
-    .filter((l) => l.amount > Math.max(l.assignment.remaining, 0))
+    .filter((l) => l.assignment.agreed_cost > 0 && l.amount > Math.max(l.assignment.remaining, 0) + PAISA)
     .map((l) => ({ code: l.assignment.code, over: +(l.amount - Math.max(l.assignment.remaining, 0)).toFixed(2) }));
   const overTotal = +overruns.reduce((s, o) => s + o.over, 0).toFixed(2);
 
@@ -353,15 +357,15 @@ function InvoiceFields({ vendor, onCancel, onSaved }: { vendor: Vendor; onCancel
       )}
 
       {overruns.length > 0 && (
-        <p role="status" className="rounded-2xl border border-warning-line bg-warning-soft p-4 text-sm text-warning sm:col-span-2">
-          This invoice is {formatINR(overTotal)} over the agreed cost on {overruns.map((o) => o.code).join(", ")}. You can still save it;
-          {overruns.length === 1 ? " that code" : " those codes"} will show as Over-invoiced.
+        <p role="alert" className="rounded-2xl border border-danger/30 bg-danger-soft p-4 text-sm text-danger sm:col-span-2">
+          This invoice is {formatINR(overTotal)} over the agreed cost on {overruns.map((o) => o.code).join(", ")}. The invoiced
+          amount can&apos;t be more than the agreed amount: lower it to save.
         </p>
       )}
       {error && <p role="alert" className="sm:col-span-2 text-sm text-danger">⚠ {error}</p>}
       <div className="sm:col-span-2 flex justify-end gap-3 pt-1">
         <Button type="button" variant="secondary" magnetic={false} onClick={onCancel}>Cancel</Button>
-        <Button type="submit" magnetic={false} disabled={saving || !file || picked.length === 0}>
+        <Button type="submit" magnetic={false} disabled={saving || !file || picked.length === 0 || overruns.length > 0}>
           {saving ? "Saving…" : "5. Validate and save"}
         </Button>
       </div>

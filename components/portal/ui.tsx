@@ -46,6 +46,10 @@ const STATUS_TONES: Record<string, Tone> = {
   Disputed: "danger",
   Reconciled: "success",
   // Payment approvals
+  "Submitted for OM Approval": "warning",
+  "OM Rejected": "danger",
+  "Submitted for CM Approval": "warning",
+  "CM Rejected": "danger",
   "Submitted for Head of Finance Approval": "warning",
   "Head of Finance Rejected": "danger",
   "Submitted for CFO Approval": "warning",

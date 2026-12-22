@@ -11,7 +11,7 @@ import { formatINR, formatDate } from "@/lib/utils";
 import { emitPortalEvent, PORTAL_EVENTS } from "@/lib/events";
 import { api, ApiError, type Client, type CompanyBank, type Invoice } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { FIELD_RULES, NUMBER_RULES, indiaToday, pastDateRule } from "@/lib/validation";
+import { NUMBER_RULES, indiaToday, pastDateRule } from "@/lib/validation";
 import { RECEIPT_TOLERANCE, cashToClear, gstInReceipt, oldestFirst, splitAcrossServices, splitGst, tdsStillExpected } from "@/lib/receipts";
 
 const CLOSED_STATUSES = ["Cancelled", "Fully Paid"];
@@ -210,7 +210,6 @@ function ReceiptForm({ invoices, onDone }: { invoices: Invoice[]; onDone: () => 
       await api.post("/invoices/receipts", {
         payment_date: fd.get("payment_date"),
         bank_account_id: Number(chosenBank),
-        bank_reference: fd.get("bank_reference"),
         // TDS is left to the server: counted per invoice once the cash clears the rest.
         allocations: paying.map((inv, i) => ({ invoice_id: inv.id, amount: amounts[i], gst_component: gstShares[i] })),
       });
@@ -259,9 +258,6 @@ function ReceiptForm({ invoices, onDone }: { invoices: Invoice[]; onDone: () => 
             placeholder={banks ? "Which account?" : "Loading banks…"}
           />
         )}
-      </Field>
-      <Field label="Bank UTR">
-        <input name="bank_reference" {...FIELD_RULES.bankReference} placeholder="UTR or cheque number" className={inputClass} />
       </Field>
       <Field label="GST component (₹)">
         <input {...NUMBER_RULES.money} value={gstInput} onChange={(e) => setGstTyped(e.target.value)} className={inputClass} />

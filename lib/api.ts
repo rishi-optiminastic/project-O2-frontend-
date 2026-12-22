@@ -138,7 +138,7 @@ export const api = {
 
 /* ----------------------------- Types ----------------------------- */
 
-export type Role = "ADMIN_CEO" | "CFO" | "FINANCE_MANAGER" | "FINANCE_EXECUTIVE" | "COORDINATOR";
+export type Role = "ADMIN_CEO" | "CFO" | "FINANCE_MANAGER" | "FINANCE_EXECUTIVE" | "COORDINATOR" | "COMPLIANCE_MANAGER";
 
 export interface CurrentUser {
   id: number;
@@ -770,6 +770,20 @@ export interface MouSent {
   failed?: boolean;
 }
 
+/** One of a client's projects, with when its MOU was emailed (null if not yet). */
+export interface ClientMouProject {
+  id: number;
+  code: string;
+  title: string;
+  start_date: string | null;
+  mou_sent_at: string | null;
+}
+
+/** The signed-MOU reminder: who it went to and how many project MOUs it carried. */
+export interface MouReminderSent extends MouSent {
+  projects: number;
+}
+
 export interface WorkOrderSent {
   work_order_number: string;
   to_email: string;
@@ -856,9 +870,12 @@ export interface ApprovalAction {
   created_at: string;
 }
 
-/** One sign-off stage of a payout, in order: Head of Finance, CFO, then CEO from Rs 10 lakh. */
+/**
+ * One sign-off stage of a payout, in order. By amount: OM (up to Rs 1 lakh), then CM (to 10 lakh),
+ * Head of Finance (to 50 lakh), CFO (to 1 crore) and Admin (above). Older payouts: Head of Finance, CFO, CEO.
+ */
 export interface ApprovalStage {
-  key: "head_of_finance" | "cfo" | "ceo";
+  key: "om" | "cm" | "head_of_finance" | "cfo" | "ceo";
   label: string;
   role: Role;
   state: "done" | "waiting" | "rejected" | "pending";
@@ -882,6 +899,10 @@ export interface Approval {
   net_payable: number;
   bank_details?: string | null;
   status: string;
+  /** Who raised the payout (maker-checker). */
+  requested_by_id?: number | null;
+  /** The approval table its round follows: 1 the old chain (raiser barred from Head of Finance only), 2 current (barred from every stage). */
+  approval_scheme?: number;
   cfo_comment?: string | null;
   ceo_comment?: string | null;
   payment_reference?: string | null;

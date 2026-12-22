@@ -7,6 +7,7 @@ import { Modal } from "@/components/portal/Modal";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
+import { PAYOUT_RAISE_ROLES } from "@/lib/rbac";
 import { api, ApiError, type Approval, type ApprovalStage } from "@/lib/api";
 import { formatINR, formatDate } from "@/lib/utils";
 import { TEXT_MAX } from "@/lib/validation";
@@ -122,8 +123,12 @@ function ApprovalDetail({ approval, onClose, onChanged }: { approval: Approval; 
   // One person signs at most one stage of a payout.
   const signedEarlier = !!user && stages.some((stage) => stage.state === "done" && stage.approver_id === user.id);
   const isWaitingOnMyRole = !!waiting && user?.role === waiting.role;
-  const showDecision = isWaitingOnMyRole && !signedEarlier;
-  const showSubmit = s === "Draft" || REJECTED_STATUSES.includes(s);
+  // Maker-checker: the raiser signs no stage; on the old chain only the Head of Finance stage was barred.
+  const oldChain = approval.approval_scheme === OLD_CHAIN_SCHEME;
+  const raisedIt =
+    !!user && approval.requested_by_id === user.id && (!oldChain || waiting?.key === "head_of_finance");
+  const showDecision = isWaitingOnMyRole && !signedEarlier && !raisedIt;
+  const showSubmit = (s === "Draft" || REJECTED_STATUSES.includes(s)) && hasRole(...PAYOUT_RAISE_ROLES);
   // After the last stage the Manager (or CFO/CEO) marks the payout paid.
   const showRelease = s === "Payment Ready" && hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
 
@@ -179,7 +184,10 @@ function ApprovalDetail({ approval, onClose, onChanged }: { approval: Approval; 
             </div>
           </Panel>
         )}
-        {isWaitingOnMyRole && signedEarlier && waiting && (
+        {isWaitingOnMyRole && raisedIt && waiting && (
+          <p className="text-sm text-secondary">You raised this payout, so another {waiting.label} must approve it.</p>
+        )}
+        {isWaitingOnMyRole && !raisedIt && signedEarlier && waiting && (
           <p className="text-sm text-secondary">
             You approved an earlier stage of this payout, so another {waiting.label} must approve this one.
           </p>
@@ -228,8 +236,11 @@ function ApprovalDetail({ approval, onClose, onChanged }: { approval: Approval; 
   );
 }
 
+/** approval_scheme of a payout still on the old Head of Finance > CFO (> CEO) chain. */
+const OLD_CHAIN_SCHEME = 1;
+
 /** Payout statuses (ApprovalStatus in the backend) from which a payout can be submitted again. */
-const REJECTED_STATUSES = ["Head of Finance Rejected", "CFO Rejected", "CEO Rejected"];
+const REJECTED_STATUSES = ["OM Rejected", "CM Rejected", "Head of Finance Rejected", "CFO Rejected", "CEO Rejected"];
 
 const STAGE_STATE_TEXT: Record<ApprovalStage["state"], string> = {
   done: "done",

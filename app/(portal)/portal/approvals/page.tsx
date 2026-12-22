@@ -8,7 +8,7 @@ export default function ApprovalsPage() {
     <PortalShell>
       <PayoutPanel
         title="Payment Approvals"
-        description="Head of Finance, then CFO, then CEO from Rs 10 lakh. Then the payment is marked paid."
+        description="By amount: OM up to ₹1 lakh, then CM to ₹10 lakh, Head of Finance to ₹50 lakh, CFO to ₹1 crore and Admin above. Then the payment is marked paid."
       />
     </PortalShell>
   );

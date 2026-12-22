@@ -56,7 +56,6 @@ export const FIELD_RULES = {
   ),
   sac: code("[0-9]{4,8}", "4 to 8 digits (e.g. 998311)", 8, "numeric"),
   invoiceNumber: code("[A-Za-z0-9\\/\\-]{1,16}", "Up to 16 letters, digits, - or / (GST rule 46)", 16),
-  bankReference: code("[A-Za-z0-9]{6,22}", "UTR, RRN or cheque number: 6 to 22 letters or digits", 22),
   taxDocument: code("[A-Za-z0-9]{5,20}", "5 to 20 letters or digits, no spaces or symbols", 20),
   phone: code("\\+?[0-9 \\-]{8,18}", "10 digit mobile, landline with STD code, or +country code and number", 18, "tel"),
 } satisfies Record<string, TextRule>;

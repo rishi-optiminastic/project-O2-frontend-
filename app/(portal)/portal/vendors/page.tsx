@@ -8,7 +8,8 @@ import { PortalShell } from "@/components/portal/PortalShell";
 import { PageHeading, Table, Row, Cell, Empty, StatusPill, inputClass } from "@/components/portal/ui";
 import { Select } from "@/components/portal/Select";
 import { Modal, ModalFooter } from "@/components/portal/Modal";
-import { VendorFields, vendorPayload } from "@/components/portal/vendors/VendorFields";
+import { GROUP_COMPANY_ROLES, VendorFields, vendorPayload } from "@/components/portal/vendors/VendorFields";
+import { Tabs } from "@/components/portal/Tabs";
 import { VendorInvoiceForm } from "@/components/portal/vendors/VendorInvoiceForm";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
@@ -16,6 +17,8 @@ import { useAuth } from "@/lib/auth";
 import { api, ApiError, type Project, type ProjectDetail, type Service, type Vendor } from "@/lib/api";
 import { formatINR } from "@/lib/utils";
 import { NUMBER_RULES } from "@/lib/validation";
+
+type VendorView = "all" | "group";
 
 export default function VendorsPage() {
   const { data, loading, refetch } = useApi<Vendor[]>("/vendors");
@@ -26,6 +29,11 @@ export default function VendorsPage() {
   const [err, setErr] = useState<string | null>(null);
 
   const canManage = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
+  // Group companies are only visible to the roles that manage them, so only they get the Group Co list.
+  const canSeeGroup = hasRole(...GROUP_COMPANY_ROLES);
+  const [view, setView] = useState<VendorView>("all");
+  const groupCount = (data ?? []).filter((v) => v.is_group_company).length;
+  const rows = (data ?? []).filter((v) => view === "all" || v.is_group_company);
 
   async function verify(id: number) {
     setBusy(id);
@@ -55,9 +63,22 @@ export default function VendorsPage() {
 
         {err && <p className="text-sm text-danger">⚠ {err}</p>}
 
-        {data && data.length > 0 ? (
+        {canSeeGroup && groupCount > 0 && (
+          <Tabs
+            tabs={[
+              { key: "all", label: "All vendors" },
+              { key: "group", label: "Group Co", badge: groupCount },
+            ]}
+            active={view}
+            onChange={setView}
+            layoutId="vendor-view"
+            label="Vendor list"
+          />
+        )}
+
+        {rows.length > 0 ? (
           <Table head={["Vendor", "GST / PAN", "Bank", "Status", ""]}>
-            {data.map((v) => (
+            {rows.map((v) => (
               <Row key={v.id} onClick={() => router.push(`/portal/vendors/${v.id}`)}>
                 <Cell className="font-medium">
                   {v.business_name}

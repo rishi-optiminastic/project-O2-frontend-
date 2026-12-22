@@ -123,4 +123,5 @@ export const ROLE_LABELS: Record<Role, string> = {
   FINANCE_MANAGER: "Finance Manager",
   FINANCE_EXECUTIVE: "Finance Executive",
   COORDINATOR: "Coordinator",
+  COMPLIANCE_MANAGER: "Compliance Manager",
 };

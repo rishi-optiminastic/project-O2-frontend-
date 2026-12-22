@@ -20,6 +20,7 @@ import { Modal, ModalFooter } from "@/components/portal/Modal";
 import { agentLabel } from "@/components/portal/AgentSelect";
 import { ClientFields, clientBody } from "@/components/portal/clients/ClientFields";
 import { ClientMouPanel } from "@/components/portal/clients/ClientMou";
+import { ClientMouProjects } from "@/components/portal/clients/ClientMouProjects";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
@@ -178,7 +179,14 @@ export default function ClientDetailPage() {
           </>
         ) : view === "mou" ? (
           <motion.div variants={fadeUp}>
-            {client ? <ClientMouPanel client={client} canManage={canManage} onChanged={refetch} /> : <Empty message="Loading…" />}
+            {client ? (
+              <div className="flex flex-col gap-5">
+                <ClientMouPanel client={client} canManage={canManage} onChanged={refetch} />
+                <ClientMouProjects clientId={client.id} canManage={canManage} />
+              </div>
+            ) : (
+              <Empty message="Loading…" />
+            )}
           </motion.div>
         ) : (
           <motion.div variants={fadeUp} className="flex flex-col gap-4">

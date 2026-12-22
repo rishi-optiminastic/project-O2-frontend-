@@ -29,3 +29,8 @@ export function splitEqually(amount: number, dues: Due[]): Map<string, number> {
   }
   return new Map([...given].map(([k, p]) => [k, p / PAISE]));
 }
+
+/** Divide ``amount`` into equal shares, one per key, to the paisa; any paise left over go to the last keys. */
+export function divideEqually(amount: number, keys: string[]): Map<string, number> {
+  return splitEqually(amount, keys.map((key) => ({ key, due: amount })));
+}

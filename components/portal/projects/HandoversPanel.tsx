@@ -7,7 +7,7 @@ import { RecordHandoverDialog } from "@/components/portal/projects/RecordHandove
 import { Badge, Cell, Empty, Row, Table, type Tone } from "@/components/portal/ui";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/lib/auth";
-import { CASH_RECORD_ROLES, HISTORY_ROLES } from "@/lib/rbac";
+import { CASH_RECORD_ROLES, HISTORY_ROLES, VOID_ROLES } from "@/lib/rbac";
 import { formatDate, formatINR } from "@/lib/utils";
 import {
   ApiError,
@@ -43,6 +43,7 @@ export function HandoversPanel({
   const { user, hasRole } = useAuth();
   const canRecord = hasRole(...CASH_RECORD_ROLES) && !finalized;
   const canReview = hasRole(...HISTORY_ROLES) && !finalized;
+  const canVoid = hasRole(...VOID_ROLES) && !finalized;
   const [recording, setRecording] = useState(false);
   const [voiding, setVoiding] = useState<Handover>();
   const [error, setError] = useState<string | null>(null);
@@ -127,7 +128,7 @@ export function HandoversPanel({
                           Verify slip
                         </Button>
                       )}
-                      {canReview && (
+                      {canVoid && (
                         <Button size="sm" variant="secondary" magnetic={false} disabled={busy} onClick={() => setVoiding(h)}>
                           Void
                         </Button>

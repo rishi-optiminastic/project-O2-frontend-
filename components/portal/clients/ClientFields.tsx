@@ -33,7 +33,9 @@ export function ClientFields({ client, agents }: { client?: Client; agents: Agen
 
   return (
     <>
-      <Field label="Business name">
+      {/* GST first: a valid GSTIN fills in the business name and address below. */}
+      <GstField defaultValue={client?.gst_number} required />
+      <Field label="Business name (filled from GST)">
         <input name="business_name" maxLength={NAME_MAX} required defaultValue={client?.business_name} className={inputClass} />
       </Field>
       <Field label="Official email">
@@ -78,7 +80,6 @@ export function ClientFields({ client, agents }: { client?: Client; agents: Agen
         <input type="hidden" name={CC_EMAILS_FIELD} value={JSON.stringify(ccEmails.map((e) => e.trim()).filter(Boolean))} />
       </fieldset>
 
-      <GstField defaultValue={client?.gst_number} required />
       <Field label="Referral agent">
         <AgentSelect options={agents} defaultValue={client?.agent_id} />
       </Field>

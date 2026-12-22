@@ -35,7 +35,7 @@ export function OutwardPaymentForm({
       open={open}
       onOpenChange={onOpenChange}
       title="Outward payment"
-      description="Payment to a verified vendor against its invoices. It goes to the CEO for approval and is released once the bank reference (UTR) is entered. A vendor is never paid more than their invoices still owe."
+      description="Payment to a verified vendor against its invoices. It goes through approval (Head of Finance, then CFO, and the CEO from ₹10 lakh) before it is released. A vendor is never paid more than their invoices still owe."
     >
       {open && <PaymentFields initialVendorId={vendorId} onDone={() => onOpenChange(false)} />}
     </Modal>

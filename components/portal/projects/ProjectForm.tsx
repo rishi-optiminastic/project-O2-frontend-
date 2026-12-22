@@ -135,6 +135,16 @@ export function ProjectForm({
     }));
   }
 
+  /** Choose every active service, or clear them all when every one is already chosen. */
+  function toggleAllServices(activeIds: number[], allChosen: boolean) {
+    setForm((f) => ({
+      ...f,
+      service_ids: allChosen
+        ? f.service_ids.filter((id) => !activeIds.includes(id))
+        : [...new Set([...f.service_ids, ...activeIds])],
+    }));
+  }
+
   /** Leave step 2: close and hand over the project as it now stands. */
   function finish(saved: ProjectDetail) {
     onOpenChange(false);
@@ -143,6 +153,9 @@ export function ProjectForm({
 
   const choices = serviceChoices(services, project);
   const chosen = choices.filter((s) => form.service_ids.includes(s.id));
+  const activeServiceIds = choices.filter((s) => s.is_active).map((s) => s.id);
+  const allServicesChosen =
+    activeServiceIds.length > 0 && activeServiceIds.every((id) => form.service_ids.includes(id));
   const budgetError = moneyChanged(form, project) ? budgetOverContract(form.contract_value, form.budget) : null;
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -239,6 +252,17 @@ export function ProjectForm({
 
         <fieldset className="col-span-full flex flex-col gap-2">
           <legend className="mb-2 text-xs tracking-eyebrow text-secondary">Services (choose one or more)</legend>
+          {activeServiceIds.length > 1 && (
+            <label className="inline-flex w-fit cursor-pointer items-center gap-2 text-sm text-secondary">
+              <input
+                type="checkbox"
+                checked={allServicesChosen}
+                onChange={() => toggleAllServices(activeServiceIds, allServicesChosen)}
+                className="h-4 w-4 accent-foreground"
+              />
+              Select all services
+            </label>
+          )}
           {services === null ? (
             <p className="text-sm text-ink-40">Loading services…</p>
           ) : choices.length === 0 ? (

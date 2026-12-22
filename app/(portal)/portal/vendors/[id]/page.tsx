@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { ArrowLeft, Mail, Phone, Package, BadgeCheck, Plus, Pencil, Layers, FileText, Briefcase, Link2 } from "lucide-react";
+import { ArrowLeft, Mail, Phone, Package, BadgeCheck, Plus, Pencil, Layers, FileText, Briefcase } from "lucide-react";
 import { PortalShell } from "@/components/portal/PortalShell";
 import {
   Panel,
@@ -138,11 +138,6 @@ export default function VendorDetailPage() {
                 <Plus className="h-4 w-4" /> Upload invoice
               </Button>
             )}
-            {vendor && canManage && (
-              <Button size="sm" variant="secondary" magnetic={false} onClick={() => setJobsOpen(true)} title="Map this vendor to a project service; each mapping gets a UPS code">
-                <Link2 className="h-4 w-4" /> Map (UPS code)
-              </Button>
-            )}
             {vendor && (
               <Button size="sm" variant="secondary" magnetic={false} onClick={() => setJobsOpen(true)}>
                 <Briefcase className="h-4 w-4" /> Jobs{assignments.length > 0 && ` (${assignments.length})`}
@@ -182,7 +177,7 @@ export default function VendorDetailPage() {
         {section === "overview" && (
           <>
         {/* KPIs */}
-        <motion.div variants={fadeUp} className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <motion.div variants={fadeUp} className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {/* The vendor's bills: amount plus GST, with the split underneath. */}
           <MetricCard
             label="Total invoice value"
@@ -193,6 +188,12 @@ export default function VendorDetailPage() {
           <MetricCard label="Net payable" value={formatINR(payable)} sub={`${invoices.length} invoices`} spark={invoices.map((i) => i.net_payable).slice(-9)} />
           <MetricCard label="TDS deducted" value={formatINR(tds)} sub="Withheld at source" spark={invoices.map((i) => i.tds_amount).slice(-9)} />
           <MetricCard label="Contracted" value={formatINR(contracted)} sub={`${assignments.length} service${assignments.length === 1 ? "" : "s"} on ${projectCount} project${projectCount === 1 ? "" : "s"}`} spark={assignments.map((a) => a.agreed_cost).slice(-9)} />
+          <MetricCard
+            label="Commission"
+            value={vendor ? `${vendor.commission_rate ?? 0}%` : "-"}
+            sub="Default on each bill"
+            spark={invoices.map((i) => i.commission_rate).slice(-9)}
+          />
           <MetricCard label="Onboarding" value={vendor?.is_verified ? "Verified" : "Pending"} sub={vendor ? formatDate(vendor.created_at) : ""} spark={[3, 5, 4, 6, 5, 7, 6, 8, vendor?.is_verified ? 10 : 5]} />
         </motion.div>
 

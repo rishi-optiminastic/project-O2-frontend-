@@ -19,7 +19,7 @@ import { useMonth, withMonth } from "@/lib/month";
 import { formatDate, formatINR, formatRupees } from "@/lib/utils";
 import { taxSplit } from "@/lib/invoice";
 import { cashEntriesPath, type CashEntry, type CashMonth, type UpsCode } from "@/lib/api";
-import { CASH_RECORD_ROLES, HISTORY_ROLES } from "@/lib/rbac";
+import { CASH_RECORD_ROLES, HISTORY_ROLES, VOID_ROLES } from "@/lib/rbac";
 
 type View = "overview" | "IN" | "OUT" | "agents";
 
@@ -120,7 +120,9 @@ function CashOverview() {
 function CashEntries({ direction }: { direction: "IN" | "OUT" }) {
   const { hasRole } = useAuth();
   const canRecord = hasRole(...CASH_RECORD_ROLES);
-  const canVoid = hasRole(...HISTORY_ROLES);
+  const canCorrect = hasRole(...HISTORY_ROLES);
+  const canVoid = hasRole(...VOID_ROLES);
+  const showActions = canCorrect || canVoid;
   const [month] = useMonth();
   const { data, loading, refetch } = useApi<CashEntry[]>(withMonth(cashEntriesPath({ direction }), month));
   const { data: voided, refetch: refetchVoided } = useApi<CashEntry[]>(cashEntriesPath({ direction, voided: true }));
@@ -172,7 +174,7 @@ function CashEntries({ direction }: { direction: "IN" | "OUT" }) {
       {loading && !data ? (
         <Empty message="Loading cash entries…" />
       ) : rows.length > 0 ? (
-        <Table head={["Date", "Agent", ...(isIn ? ["Vendor"] : []), "UPS codes", "Amount", ...(isIn ? ["Gross"] : []), "Commission", "Note", ...(canVoid ? [""] : [])]}>
+        <Table head={["Date", "Agent", ...(isIn ? ["Vendor"] : []), "UPS codes", "Amount", ...(isIn ? ["Gross"] : []), "Commission", "Note", ...(showActions ? [""] : [])]}>
           {rows.map((e) => (
             <Row key={e.id}>
               <Cell className="text-ink-40">{formatDate(e.entry_date)}</Cell>
@@ -194,20 +196,24 @@ function CashEntries({ direction }: { direction: "IN" | "OUT" }) {
                 {e.commission_amount > 0 ? `${formatRupees(e.commission_amount)} (${e.commission_rate}%)` : "-"}
               </Cell>
               <Cell className="max-w-[220px] truncate text-secondary">{e.note || "-"}</Cell>
-              {canVoid && (
+              {showActions && (
                 <Cell>
                   <div className="flex gap-2">
-                    {correctable.has(e.id) && (
+                    {canCorrect && correctable.has(e.id) && (
                       <Button size="sm" variant="secondary" magnetic={false} onClick={() => setCorrecting(e)}>
                         Correct
                       </Button>
                     )}
-                    <Button size="sm" variant="secondary" magnetic={false} onClick={() => setVoiding({ entry: e, replace: false })}>
-                      Void
-                    </Button>
-                    <Button size="sm" variant="secondary" magnetic={false} onClick={() => setVoiding({ entry: e, replace: true })}>
-                      Void and replace
-                    </Button>
+                    {canVoid && (
+                      <>
+                        <Button size="sm" variant="secondary" magnetic={false} onClick={() => setVoiding({ entry: e, replace: false })}>
+                          Void
+                        </Button>
+                        <Button size="sm" variant="secondary" magnetic={false} onClick={() => setVoiding({ entry: e, replace: true })}>
+                          Void and replace
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </Cell>
               )}
@@ -222,7 +228,7 @@ function CashEntries({ direction }: { direction: "IN" | "OUT" }) {
         />
       )}
 
-      {isIn && <OlderReceiptsPanel codes={codes ?? []} receipts={toCorrect} canCorrect={canVoid} onCorrect={setCorrecting} />}
+      {isIn && <OlderReceiptsPanel codes={codes ?? []} receipts={toCorrect} canCorrect={canCorrect} onCorrect={setCorrecting} />}
       <VoidedEntries rows={voided ?? []} />
 
       <CashForm key="new" direction={direction} open={open} onOpenChange={setOpen} onSaved={reload} />
