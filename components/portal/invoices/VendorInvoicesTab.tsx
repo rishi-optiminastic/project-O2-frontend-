@@ -1,5 +1,6 @@
 "use client";
 
+import { WORK_ROLES } from "@/lib/rbac";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Search, X, Truck } from "lucide-react";
@@ -21,7 +22,7 @@ import { GstCheckBadge } from "@/components/portal/vendors/VendorInvoiceGstCheck
 export function VendorInvoicesTab() {
   const router = useRouter();
   const { hasRole } = useAuth();
-  const canAdd = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER", "FINANCE_EXECUTIVE");
+  const canAdd = hasRole(...WORK_ROLES);
   const [month] = useMonth();
   const { data, loading, refetch } = useApi<VendorInvoice[]>(withMonth("/vendors/invoices/all", month));
   usePortalEvent(PORTAL_EVENTS.vendorInvoiceRecorded, refetch);

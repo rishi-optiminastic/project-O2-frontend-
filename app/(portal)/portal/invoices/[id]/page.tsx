@@ -27,7 +27,7 @@ import { NUMBER_RULES, indiaToday } from "@/lib/validation";
 import { InvoiceWorkflowPanel } from "@/components/portal/invoices/InvoiceWorkflowPanel";
 import { InvoiceTimeline } from "@/components/portal/invoices/InvoiceTimeline";
 import { AgentCommissionPanel } from "@/components/portal/invoices/AgentCommissionPanel";
-import { AGENT_CHANGE_ROLES, HISTORY_ROLES } from "@/lib/rbac";
+import { AGENT_CHANGE_ROLES, LEADERS } from "@/lib/rbac";
 import { RecordReceiptModal, canRecordReceipt } from "@/components/portal/invoices/RecordReceipt";
 import { PORTAL_EVENTS, usePortalEvent } from "@/lib/events";
 import { formatINR, formatDate, cn } from "@/lib/utils";
@@ -106,7 +106,7 @@ export default function InvoiceDetailPage() {
   const canEdit = invoice.is_issued
     ? !invoice.is_locked || hasRole("ADMIN_CEO")
     : EDITABLE_PROFORMA.includes(invoice.status);
-  const canDelete = DELETABLE_PROFORMA.includes(invoice.status) && hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
+  const canDelete = DELETABLE_PROFORMA.includes(invoice.status) && hasRole(...LEADERS);
 
   async function saveEdit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -416,7 +416,7 @@ export default function InvoiceDetailPage() {
                   agentName={agent ? agentLabel(agent) : `Agent #${invoice.agent_id}`}
                   rate={invoice.agent_commission_rate}
                   commission={invoice.agent_commission_amount}
-                  canConfirm={hasRole(...HISTORY_ROLES)}
+                  canConfirm={hasRole(...LEADERS)}
                   canChange={hasRole(...AGENT_CHANGE_ROLES)}
                   onChanged={refetch}
                 />

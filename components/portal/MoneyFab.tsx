@@ -1,5 +1,6 @@
 "use client";
 
+import { PAYOUT_RAISE_ROLES } from "@/lib/rbac";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -29,7 +30,7 @@ export function MoneyFab() {
   const pathname = usePathname();
   const { hasRole } = useAuth();
   const [dialog, setDialog] = useState<Dialog>(null);
-  const canRequestPayment = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
+  const canRequestPayment = hasRole(...PAYOUT_RAISE_ROLES);
   const invoiceId = Number(pathname.match(/^\/portal\/invoices\/(\d+)$/)?.[1]) || undefined;
   const vendorId = Number(pathname.match(/^\/portal\/vendors\/(\d+)$/)?.[1]) || undefined;
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { WORK_ROLES } from "@/lib/rbac";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -28,7 +29,7 @@ export default function VendorsPage() {
   const [busy, setBusy] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  const canManage = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
+  const canManage = hasRole(...WORK_ROLES);
   // Group companies are only visible to the roles that manage them, so only they get the Group Co list.
   const canSeeGroup = hasRole(...GROUP_COMPANY_ROLES);
   const [view, setView] = useState<VendorView>("all");
@@ -158,7 +159,7 @@ function VendorForm({ open, onOpenChange, onSaved }: { open: boolean; onOpenChan
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const { hasRole } = useAuth();
-  const canAssign = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
+  const canAssign = hasRole(...WORK_ROLES);
   const { data: catalogue } = useApi<Service[]>(open ? "/services" : null);
   const [serviceIds, setServiceIds] = useState<number[]>([]);
   // Step 2: the vendor just created.

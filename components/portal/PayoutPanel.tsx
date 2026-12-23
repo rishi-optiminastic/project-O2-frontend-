@@ -7,7 +7,7 @@ import { Modal } from "@/components/portal/Modal";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
-import { PAYOUT_RAISE_ROLES } from "@/lib/rbac";
+import { PAYOUT_RAISE_ROLES, RELEASE_ROLES } from "@/lib/rbac";
 import { api, ApiError, type Approval, type ApprovalStage } from "@/lib/api";
 import { formatINR, formatDate } from "@/lib/utils";
 import { TEXT_MAX } from "@/lib/validation";
@@ -130,7 +130,7 @@ function ApprovalDetail({ approval, onClose, onChanged }: { approval: Approval; 
   const showDecision = isWaitingOnMyRole && !signedEarlier && !raisedIt;
   const showSubmit = (s === "Draft" || REJECTED_STATUSES.includes(s)) && hasRole(...PAYOUT_RAISE_ROLES);
   // After the last stage the Manager (or CFO/CEO) marks the payout paid.
-  const showRelease = s === "Payment Ready" && hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
+  const showRelease = s === "Payment Ready" && hasRole(...RELEASE_ROLES);
 
   return (
     <Modal open onOpenChange={(v) => !v && onClose()} title={approval.payee_name} description={approval.purpose ?? "Payment approval"}>

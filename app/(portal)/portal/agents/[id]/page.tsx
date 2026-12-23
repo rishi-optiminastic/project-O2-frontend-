@@ -27,7 +27,7 @@ import { api, ApiError, type Agent, type Client, type Invoice } from "@/lib/api"
 import { documentDate, invoiceTotals, taxSplit } from "@/lib/invoice";
 import { AgentRateBatchPanel } from "@/components/portal/agents/AgentRateBatchPanel";
 import { AgentProjects } from "@/components/portal/agents/AgentProjects";
-import { HISTORY_ROLES } from "@/lib/rbac";
+import { LEADERS } from "@/lib/rbac";
 import { MonthFilter } from "@/components/portal/MonthFilter";
 import { useMonth, withMonth } from "@/lib/month";
 import { FIELD_RULES, NAME_MAX, NUMBER_RULES, TEXT_MAX } from "@/lib/validation";
@@ -37,7 +37,7 @@ export default function AgentDetailPage() {
   const router = useRouter();
 
   const { hasRole } = useAuth();
-  const canManage = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
+  const canManage = hasRole(...LEADERS);
   const [editOpen, setEditOpen] = useState(false);
 
   const { data: agent, loading, refetch } = useApi<Agent>(id ? `/agents/${id}` : null);
@@ -132,7 +132,7 @@ export default function AgentDetailPage() {
           </Panel>
         </motion.div>
 
-        {agent && !agent.is_house && hasRole(...HISTORY_ROLES) && (
+        {agent && !agent.is_house && hasRole(...LEADERS) && (
           <motion.div variants={fadeUp}>
             <AgentRateBatchPanel agentId={agent.id} />
           </motion.div>

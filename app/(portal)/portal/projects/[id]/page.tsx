@@ -1,5 +1,6 @@
 "use client";
 
+import { WORK_ROLES } from "@/lib/rbac";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Download, Mail, Pencil, Trash2, FolderKanban, FileText, Plus, X } from "lucide-react";
@@ -64,7 +65,7 @@ export default function ProjectDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const canManage = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
+  const canManage = hasRole(...WORK_ROLES);
 
   async function run(key: string, action: () => Promise<string>) {
     setBusy(key);

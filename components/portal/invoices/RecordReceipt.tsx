@@ -1,5 +1,6 @@
 "use client";
 
+import { WORK_ROLES } from "@/lib/rbac";
 import { useState } from "react";
 import Link from "next/link";
 import { Field, inputClass } from "@/components/portal/ui";
@@ -242,7 +243,7 @@ function ReceiptForm({ invoices, onDone }: { invoices: Invoice[]; onDone: () => 
         {banks && banks.length === 0 ? (
           <p className="rounded-xl border border-dashed border-line px-3.5 py-3 text-sm text-secondary">
             No bank added yet.{" "}
-            {hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER") ? (
+            {hasRole(...WORK_ROLES) ? (
               <Link href="/portal/banks" className="underline underline-offset-2">
                 Add one on the Banks page.
               </Link>

@@ -10,7 +10,7 @@ import { PixelBarChart } from "@/components/charts/PixelBarChart";
 import { AnimatedNumber } from "@/components/portal/AnimatedNumber";
 import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth";
-import { APPROVALS_VIEW_ROLES } from "@/lib/rbac";
+import { APPROVALS_VIEW_ROLES, RELEASE_ROLES } from "@/lib/rbac";
 import { formatINR } from "@/lib/utils";
 import { fadeUp, stagger } from "@/lib/motion";
 import type { DashboardSummary, CashflowPoint, ProfitOverview, Role } from "@/lib/api";
@@ -54,7 +54,7 @@ export default function DashboardPage() {
     ? {
         title: "Pending your action",
         items: queue.filter(
-          (a) => a.status === myStage || (user?.role === "FINANCE_MANAGER" && a.status === "Payment Ready"),
+          (a) => a.status === myStage || (!!user && RELEASE_ROLES.includes(user.role) && a.status === "Payment Ready"),
         ),
         empty: "Nothing awaiting you.",
       }

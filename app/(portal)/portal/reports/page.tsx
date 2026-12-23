@@ -1,5 +1,6 @@
 "use client";
 
+import { LEADERS } from "@/lib/rbac";
 import { useState } from "react";
 import { Plus, Mail, Check } from "lucide-react";
 import { PortalShell } from "@/components/portal/PortalShell";
@@ -24,7 +25,7 @@ export default function ReportsPage() {
   const [busy, setBusy] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const canManage = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
+  const canManage = hasRole(...LEADERS);
 
   async function action(id: number, kind: "review" | "email") {
     setBusy(id);

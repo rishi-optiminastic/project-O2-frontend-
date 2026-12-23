@@ -1,5 +1,6 @@
 "use client";
 
+import { WORK_ROLES } from "@/lib/rbac";
 import { useState } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
@@ -30,7 +31,7 @@ export function ProjectPicker({
 }) {
   const { hasRole } = useAuth();
   const [creating, setCreating] = useState(false);
-  const canCreate = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
+  const canCreate = hasRole(...WORK_ROLES);
   const options = (projects ?? []).filter(invoiceable);
 
   return (

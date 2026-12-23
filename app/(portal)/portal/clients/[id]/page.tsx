@@ -1,5 +1,6 @@
 "use client";
 
+import { WORK_ROLES } from "@/lib/rbac";
 import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -37,7 +38,7 @@ export default function ClientDetailPage() {
   const router = useRouter();
 
   const { hasRole } = useAuth();
-  const canManage = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
+  const canManage = hasRole(...WORK_ROLES);
   const [editOpen, setEditOpen] = useState(false);
   const [view, setView] = useState<"overview" | "invoices" | "mou">("overview");
 

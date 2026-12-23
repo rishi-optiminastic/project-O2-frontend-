@@ -35,7 +35,7 @@ import { BillPaidOn } from "@/components/portal/vendors/BillPaidOn";
 import { VendorPan } from "@/components/portal/vendors/VendorPan";
 import { VendorInvoiceGstCheck } from "@/components/portal/vendors/VendorInvoiceGstCheck";
 import { CashSettlementRates } from "@/components/portal/vendors/CashSettlementRates";
-import { HISTORY_ROLES } from "@/lib/rbac";
+import { HISTORY_ROLES, WORK_ROLES } from "@/lib/rbac";
 
 export default function VendorDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -62,8 +62,8 @@ export default function VendorDetailPage() {
   usePortalEvent(PORTAL_EVENTS.vendorInvoiceRecorded, refetchInvoices);
   usePortalEvent(PORTAL_EVENTS.vendorInvoiceRecorded, refetchAssignments);
 
-  const canManage = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
-  const canAddInvoice = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER", "FINANCE_EXECUTIVE");
+  const canManage = hasRole(...WORK_ROLES);
+  const canAddInvoice = hasRole(...WORK_ROLES);
   const invoices = (allInvoices ?? []).filter((i) => i.vendor_id === vid);
   // The work order this vendor has on each project, by project id.
   const workOrders = new Map(

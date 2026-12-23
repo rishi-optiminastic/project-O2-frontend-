@@ -1,5 +1,6 @@
 "use client";
 
+import { CASH_AGENT_ROLES } from "@/lib/rbac";
 import { useState } from "react";
 import { Pencil, Plus, UserRound } from "lucide-react";
 import { Table, Row, Cell, Empty, Field, StatusPill, inputClass } from "@/components/portal/ui";
@@ -11,7 +12,7 @@ import { api, ApiError, type CashAgent } from "@/lib/api";
 import { FIELD_RULES, NAME_MAX, NUMBER_RULES } from "@/lib/validation";
 
 /** Who may add or change cash agents (the server's NON_EXEC roles). */
-const MANAGE_ROLES = ["ADMIN_CEO", "CFO", "FINANCE_MANAGER"] as const;
+const MANAGE_ROLES = CASH_AGENT_ROLES;
 
 /** The cash agents: name, phone and commission. Group Co is built in at 0%. */
 export function CashAgents() {

@@ -138,7 +138,7 @@ export const api = {
 
 /* ----------------------------- Types ----------------------------- */
 
-export type Role = "ADMIN_CEO" | "CFO" | "FINANCE_MANAGER" | "FINANCE_EXECUTIVE" | "COORDINATOR" | "COMPLIANCE_MANAGER";
+export type Role = "ADMIN_CEO" | "CFO" | "FINANCE_MANAGER" | "FINANCE_EXECUTIVE" | "COORDINATOR" | "COMPLIANCE_MANAGER" | "OPERATIONS";
 
 export interface CurrentUser {
   id: number;

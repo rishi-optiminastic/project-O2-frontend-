@@ -1,5 +1,6 @@
 "use client";
 
+import { WORK_ROLES } from "@/lib/rbac";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FolderKanban, Plus } from "lucide-react";
@@ -21,7 +22,7 @@ export default function ProjectsPage() {
   const [month] = useMonth();
   const { data, loading } = useApi<Project[]>(withMonth("/projects", month));
   const [formOpen, setFormOpen] = useState(false);
-  const canManage = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
+  const canManage = hasRole(...WORK_ROLES);
 
   const newButton = canManage && (
     <Button size="sm" magnetic={false} onClick={() => setFormOpen(true)}>

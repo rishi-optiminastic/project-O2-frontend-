@@ -1,5 +1,6 @@
 "use client";
 
+import { WORK_ROLES } from "@/lib/rbac";
 import { useState, useSyncExternalStore } from "react";
 import { PortalShell } from "@/components/portal/PortalShell";
 import { PageHeading } from "@/components/portal/ui";
@@ -52,7 +53,7 @@ export default function InvoicesPage() {
   const { hasRole } = useAuth();
   // Receipts and payouts are NON_EXEC-only, mirroring the server guards on
   // /taxation/* and /approvals.
-  const canFinance = hasRole("ADMIN_CEO", "CFO", "FINANCE_MANAGER");
+  const canFinance = hasRole(...WORK_ROLES);
   const type = useSyncExternalStore(subscribe, readType, () => "pi" as const);
   const [view, setView] = useState<ViewKey>("overview");
 

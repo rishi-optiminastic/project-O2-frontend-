@@ -1,5 +1,6 @@
 "use client";
 
+import { INVOICE_SIGN_ROLES } from "@/lib/rbac";
 import { useState } from "react";
 import { Check, Copy, MessageSquareWarning, Send, ShieldCheck, Undo2, UserCheck } from "lucide-react";
 import { Panel, Field, inputClass } from "@/components/portal/ui";
@@ -13,9 +14,9 @@ import { formatDate, formatINR, cn } from "@/lib/utils";
 type Dialog = "manual" | "issue" | "return" | null;
 
 /** Approving a proforma sends it to the client (the coordinator's job). */
-const PI_APPROVER_ROLES = ["ADMIN_CEO", "CFO", "COORDINATOR"] as const;
+const PI_APPROVER_ROLES = INVOICE_SIGN_ROLES;
 /** Issuing the tax invoice, or returning it for changes. */
-const ISSUER_ROLES = ["ADMIN_CEO", "CFO", "FINANCE_MANAGER"] as const;
+const ISSUER_ROLES = INVOICE_SIGN_ROLES;
 
 export function InvoiceWorkflowPanel({
   invoice,

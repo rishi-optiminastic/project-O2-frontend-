@@ -31,7 +31,7 @@ import {
 import { formatDate, timeAgo } from "@/lib/utils";
 
 // Roles the CEO may assign when inviting (the CEO seat is not re-issuable).
-const INVITE_ROLES: Role[] = ["CFO", "FINANCE_MANAGER", "FINANCE_EXECUTIVE", "COORDINATOR", "COMPLIANCE_MANAGER"];
+const INVITE_ROLES: Role[] = ["CFO", "FINANCE_MANAGER", "FINANCE_EXECUTIVE", "COORDINATOR", "COMPLIANCE_MANAGER", "OPERATIONS"];
 
 export default function TeamPage() {
   const { data: members, loading: membersLoading, refetch: refetchMembers } = useApi<TeamMember[]>("/team/members");

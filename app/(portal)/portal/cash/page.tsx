@@ -19,7 +19,7 @@ import { useMonth, withMonth } from "@/lib/month";
 import { formatDate, formatINR, formatRupees } from "@/lib/utils";
 import { taxSplit } from "@/lib/invoice";
 import { cashEntriesPath, type CashEntry, type CashMonth, type UpsCode } from "@/lib/api";
-import { CASH_RECORD_ROLES, HISTORY_ROLES, VOID_ROLES } from "@/lib/rbac";
+import { CASH_AGENT_ROLES, CASH_RECORD_ROLES, HISTORY_ROLES, VOID_ROLES } from "@/lib/rbac";
 
 type View = "overview" | "IN" | "OUT" | "agents";
 
@@ -39,6 +39,9 @@ const DESCRIPTIONS: Record<View, string> = {
 
 export default function CashPage() {
   const [view, setView] = useState<View>("overview");
+  const { hasRole } = useAuth();
+  // Ops records cash without the Agents tab.
+  const views = hasRole(...CASH_AGENT_ROLES) ? VIEWS : VIEWS.filter((v) => v.key !== "agents");
   return (
     <PortalShell>
       <div className="flex flex-col gap-8">
@@ -47,7 +50,7 @@ export default function CashPage() {
           description={DESCRIPTIONS[view]}
           action={view === "IN" || view === "OUT" ? <MonthFilter /> : undefined}
         />
-        <Tabs tabs={VIEWS} active={view} onChange={setView} layoutId="cash-view" label="Cash views" />
+        <Tabs tabs={views} active={view} onChange={setView} layoutId="cash-view" label="Cash views" />
         {view === "overview" ? <CashOverview /> : view === "agents" ? <CashAgents /> : <CashEntries key={view} direction={view} />}
       </div>
     </PortalShell>
