@@ -18,7 +18,7 @@ import { Modal, ModalFooter } from "@/components/portal/Modal";
 import { Select } from "@/components/portal/Select";
 import { Button } from "@/components/ui/Button";
 import { useApi } from "@/lib/useApi";
-import { ROLE_LABELS } from "@/lib/auth";
+import { ROLE_LABELS, useAuth } from "@/lib/auth";
 import {
   api,
   ApiError,
@@ -34,7 +34,9 @@ import { formatDate, timeAgo } from "@/lib/utils";
 const INVITE_ROLES: Role[] = ["CFO", "FINANCE_MANAGER", "FINANCE_EXECUTIVE", "COORDINATOR", "COMPLIANCE_MANAGER"];
 
 export default function TeamPage() {
-  const { data: members, loading: membersLoading } = useApi<TeamMember[]>("/team/members");
+  const { data: members, loading: membersLoading, refetch: refetchMembers } = useApi<TeamMember[]>("/team/members");
+  const { user } = useAuth();
+  const [revoking, setRevoking] = useState<TeamMember | null>(null);
   const { data: invites, loading: invitesLoading, refetch } = useApi<Invitation[]>("/team/invitations");
   const [inviteOpen, setInviteOpen] = useState(false);
 
@@ -58,7 +60,7 @@ export default function TeamPage() {
         <div>
           <h2 className="mb-4 text-lg font-light tracking-tight">Members</h2>
           {members && members.length > 0 ? (
-            <Table head={["Name", "Email", "Role", "Joined", "Login status"]}>
+            <Table head={["Name", "Email", "Role", "Joined", "Login status", ""]}>
               {members.map((m) => (
                 <Row key={m.id}>
                   <Cell className="font-medium">{m.name}</Cell>
@@ -69,6 +71,13 @@ export default function TeamPage() {
                   <Cell className="text-ink-40">{formatDate(m.created_at)}</Cell>
                   <Cell>
                     <LoginStatus lastLoginAt={m.last_login_at} />
+                  </Cell>
+                  <Cell className="text-right">
+                    {m.id !== user?.id && (
+                      <Button size="sm" variant="secondary" magnetic={false} onClick={() => setRevoking(m)}>
+                        <X className="h-4 w-4" /> Revoke access
+                      </Button>
+                    )}
                   </Cell>
                 </Row>
               ))}
@@ -113,8 +122,54 @@ export default function TeamPage() {
         )}
 
         <InviteMember open={inviteOpen} onOpenChange={setInviteOpen} onSaved={refetch} />
+        <RevokeMember member={revoking} onClose={() => setRevoking(null)} onRevoked={refetchMembers} />
       </div>
     </PortalShell>
+  );
+}
+
+/** Confirms, then turns off a member's access. They are signed out at once and can be invited back. */
+function RevokeMember({ member, onClose, onRevoked }: { member: TeamMember | null; onClose: () => void; onRevoked: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function close() {
+    setError(null);
+    onClose();
+  }
+
+  async function revoke() {
+    if (!member) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post(`/team/members/${member.id}/revoke`);
+      onRevoked();
+      close();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not revoke access. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open={member !== null}
+      onOpenChange={(open) => !open && close()}
+      title="Revoke access"
+      description={member ? `${member.name} (${member.email}) is signed out now and can no longer sign in. The records they made stay. You can invite them back later.` : undefined}
+    >
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      <ModalFooter>
+        <Button type="button" variant="secondary" magnetic={false} onClick={close}>
+          Cancel
+        </Button>
+        <Button type="button" magnetic={false} disabled={busy} onClick={revoke}>
+          {busy ? "Revoking…" : "Revoke access"}
+        </Button>
+      </ModalFooter>
+    </Modal>
   );
 }
 
