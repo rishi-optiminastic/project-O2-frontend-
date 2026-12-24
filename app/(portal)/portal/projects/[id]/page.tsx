@@ -96,6 +96,13 @@ export default function ProjectDetailPage() {
     });
   }
 
+  function downloadProposal() {
+    run("proposal-download", async () => {
+      await api.download(`/projects/${id}/proposal.pdf`, `Proposal-${project?.code ?? id}.pdf`);
+      return "Proposal downloaded.";
+    });
+  }
+
   function downloadMou() {
     run("mou-download", async () => {
       await api.download(`/projects/${id}/mou.pdf`, `MOU-${project?.code ?? id}.pdf`);
@@ -334,13 +341,16 @@ export default function ProjectDetailPage() {
               <Panel>
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <h2 className="text-sm font-medium tracking-eyebrow text-secondary">Client MOU</h2>
+                    <h2 className="text-sm font-medium tracking-eyebrow text-secondary">Client MOU and proposal</h2>
                     <p className="mt-1 text-sm">
                       {project.mou_sent_at ? `Emailed ${formatDate(project.mou_sent_at)}` : "Not sent yet"}
                     </p>
                   </div>
                   {canManage && (
                     <div className="flex flex-wrap items-center gap-3">
+                      <Button size="sm" variant="secondary" magnetic={false} onClick={downloadProposal} disabled={busy !== null}>
+                        <Download className="h-4 w-4" /> {busy === "proposal-download" ? "Downloading…" : "Download proposal"}
+                      </Button>
                       <Button size="sm" variant="secondary" magnetic={false} onClick={downloadMou} disabled={busy !== null}>
                         <Download className="h-4 w-4" /> {busy === "mou-download" ? "Downloading…" : "Download MOU"}
                       </Button>

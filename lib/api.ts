@@ -1032,6 +1032,34 @@ export interface ClientTdsCertificate {
   status: "matched" | "short" | "excess";
 }
 
+/** The Form 16A we issued a vendor for a quarter, checked against the TDS on their bills. */
+export interface VendorTdsCertificate {
+  id: number;
+  vendor_id: number;
+  vendor_name: string;
+  vendor_email: string;
+  /** "2026-27"; quarter 1 is April to June. */
+  financial_year: string;
+  quarter: number;
+  certificate_number: string;
+  certificate_date: string;
+  tds_amount: number;
+  file_name: string;
+  /** When it was last emailed to the vendor; null until then. */
+  emailed_at: string | null;
+  recorded_tds: number;
+  bills: number;
+  /** Certificate less bills: below zero is TDS we deducted that the certificate does not show. */
+  difference: number;
+  status: "matched" | "short" | "excess";
+}
+
+export interface VendorForm16aSent {
+  to_email: string;
+  emailed: boolean;
+  failed?: boolean;
+}
+
 /** Optiminastic's Form 26AS uploaded for a quarter (totals are year to date). */
 export interface Form26asStatement {
   id: number;

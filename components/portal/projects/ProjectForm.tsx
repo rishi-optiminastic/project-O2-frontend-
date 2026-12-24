@@ -47,8 +47,8 @@ function reportDueDate(month: string): string {
 
 const num = (v: string) => (v.trim() === "" ? 0 : Number(v));
 
-/** New projects plan to spend this share of the contract value on vendors, unless changed. */
-const DEFAULT_VENDOR_BUDGET_PERCENT = 90;
+/** A new project's vendor budget: this share of the contract value, fixed in the New project dialog. */
+const DEFAULT_VENDOR_BUDGET_PERCENT = 90.91;
 const PERCENT = 100;
 
 /** The default vendor budget for a contract value, or "" when there is no usable value. */
@@ -120,10 +120,11 @@ export function ProjectForm({
     setForm((f) => ({ ...f, [key]: value }));
   }
 
-  // The vendor budget follows the contract value at its default share until the user types their own.
+  // A new project's vendor budget is always its fixed share of the contract value. When editing a
+  // project, it follows the contract value at that share until the user types their own.
   function setContractValue(value: string) {
     setForm((f) => {
-      const followsDefault = f.budget.trim() === "" || f.budget === defaultBudget(f.contract_value);
+      const followsDefault = !project || f.budget.trim() === "" || f.budget === defaultBudget(f.contract_value);
       return { ...f, contract_value: value, budget: followsDefault ? defaultBudget(value) : f.budget };
     });
   }
@@ -305,15 +306,21 @@ export function ProjectForm({
             className={inputClass}
           />
         </Field>
-        <Field label="Vendor budget (₹, before GST)">
-          <input
-            {...NUMBER_RULES.money}
-            value={form.budget}
-            onChange={(e) => set("budget", e.target.value)}
-            placeholder="Planned spend on vendors"
-            aria-invalid={budgetError ? true : undefined}
-            className={inputClass}
-          />
+        <Field label={project ? "Vendor budget (₹, before GST)" : `Vendor budget (${DEFAULT_VENDOR_BUDGET_PERCENT}% of contract value)`}>
+          {project ? (
+            <input
+              {...NUMBER_RULES.money}
+              value={form.budget}
+              onChange={(e) => set("budget", e.target.value)}
+              placeholder="Planned spend on vendors"
+              aria-invalid={budgetError ? true : undefined}
+              className={inputClass}
+            />
+          ) : (
+            <p className="flex min-h-11 items-center rounded-xl border border-line bg-mist/50 px-3.5 text-sm tabular-nums text-secondary">
+              {form.budget ? formatINR(num(form.budget)) : "Enter the contract value"}
+            </p>
+          )}
           {budgetError && <span className="text-xs text-danger">{budgetError}</span>}
         </Field>
         <Field label="Start month">
